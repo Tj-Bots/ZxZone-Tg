@@ -24,6 +24,9 @@ from bot.helper.fmt import block, note, kv, notice, denied, esc, ok
 from bot.helper.buttons import btn, markup
 from bot.helper.restart import TaskDict
 from bot.helper.leech_flags import parse_flags, FLAGS_HELP
+from bot.helper.leech_opts import final_name, caption as leech_caption, mediainfo_on
+from bot.helper.mediainfo import mediainfo_link
+from bot.helper.buttons import btn as make_btn, markup as make_markup
 from bot.helper.fmt import tree as tree_flags
 from bot.helper.task_msgs import cancelled_text, failed_text
 
@@ -53,13 +56,8 @@ def sanitize_filename(name: str, fallback: str) -> str:
     return name
 
 def apply_user_affixes(name: str, user_data: dict) -> str:
-    base, ext = os.path.splitext(name)
-    raw_prefix = user_data.get("file_prefix") if user_data.get("file_prefix") is not None else ZxConfig.FILE_PREFIX
-    raw_suffix = user_data.get("file_suffix") if user_data.get("file_suffix") is not None else ZxConfig.FILE_SUFFIX
-
-    prefix = f"{raw_prefix} " if raw_prefix else ""
-    suffix = f" {raw_suffix}" if raw_suffix else ""
-    return f"{prefix}{base}{suffix}{ext}".strip()
+    """Regex remname, prefix and suffix from /us."""
+    return final_name(name, user_data)
 
 
 def get_status_buttons(gid: str) -> InlineKeyboardMarkup:
@@ -242,7 +240,7 @@ def load_leech_handlers():
             except Exception:
                 pass
 
-    @bot.on_message(filters.command([f"leech{suffix}", "l"]))
+    @bot.on_message(filters.command([f"leech{suffix}", f"l{suffix}"]))
     async def leech_cmd(_, message):
         if not is_authorized(message):
             return await message.reply_text(denied())
@@ -489,6 +487,14 @@ def load_leech_handlers():
             user_thumb_file = os.path.join(THUMB_DIR, f"{uid}.jpg")
             custom_thumb = user_thumb_file if os.path.exists(user_thumb_file) else None
 
+            # MediaInfo button under every file (bots only: a user session cannot send buttons)
+            file_buttons = None
+            if mediainfo_on(user_data) and uploader_client is ZxClient.bot and files_to_upload:
+                ACTIVE_TASKS[gid]["stage"] = "MediaInfo"
+                link = await mediainfo_link(files_to_upload[0], os.path.basename(file_path))
+                if link:
+                    file_buttons = make_markup([[make_btn("MediaInfo", url=link, style="primary")]])
+
             for idx, part_path in enumerate(files_to_upload, start=1):
                 part_name = os.path.basename(part_path)
                 up_start = time.time()
@@ -525,7 +531,7 @@ def load_leech_handlers():
                         last_up_update = now
 
                 part_size = os.path.getsize(part_path)
-                caption = safe_name(part_name)
+                caption = leech_caption(part_name, part_size, user_data)
 
                 if as_media and is_video(part_path):
                     dur, w, h = await get_media_info(part_path)
@@ -541,6 +547,7 @@ def load_leech_handlers():
                         supports_streaming=True,
                         progress=upload_progress,
                         reply_to_message_id=upload_reply_id,
+                        reply_markup=file_buttons,
                     )
                 elif as_media and is_audio(part_path):
                     await send_with_optional_reply(uploader_client, "send_audio",
@@ -550,6 +557,7 @@ def load_leech_handlers():
                         thumb=custom_thumb,
                         progress=upload_progress,
                         reply_to_message_id=upload_reply_id,
+                        reply_markup=file_buttons,
                     )
                 else:
                     await send_with_optional_reply(uploader_client, "send_document",
@@ -559,6 +567,7 @@ def load_leech_handlers():
                         thumb=custom_thumb,
                         progress=upload_progress,
                         reply_to_message_id=upload_reply_id,
+                        reply_markup=file_buttons,
                     )
                 uploaded_size += part_size
 

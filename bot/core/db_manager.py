@@ -3,8 +3,11 @@ from bot import LOGGER
 from bot.core.config_manager import ZxConfig
 
 class DbManager:
+    """MongoDB storage. Without MONGO_URI the data is kept in memory until the bot stops."""
     client = None
     db = None
+    _users = {}
+    _bot = {}
 
     @classmethod
     def connect(cls):
@@ -23,24 +26,27 @@ class DbManager:
     @classmethod
     def get_user_data(cls, user_id: int) -> dict:
         if cls.db is None:
-            return {}
+            return dict(cls._users.get(user_id, {}))
         return cls.db.users.find_one({"_id": user_id}) or {}
 
     @classmethod
     def update_user_data(cls, user_id: int, data: dict):
         if cls.db is None:
+            cls._users.setdefault(user_id, {}).update(data)
             return
         cls.db.users.update_one({"_id": user_id}, {"$set": data}, upsert=True)
 
     @classmethod
     def unset_user_data(cls, user_id: int, key: str):
         if cls.db is None:
+            cls._users.get(user_id, {}).pop(key, None)
             return
         cls.db.users.update_one({"_id": user_id}, {"$unset": {key: ""}})
 
     @classmethod
     def reset_user_data(cls, user_id: int):
         if cls.db is None:
+            cls._users.pop(user_id, None)
             return
         cls.db.users.delete_one({"_id": user_id})
 
@@ -48,12 +54,13 @@ class DbManager:
     @classmethod
     def get_bot_config(cls) -> dict:
         if cls.db is None:
-            return {}
+            return dict(cls._bot)
         return cls.db.bot_settings.find_one({"_id": "global_config"}) or {}
 
     @classmethod
     def update_bot_config(cls, key: str, value):
         if cls.db is None:
+            cls._bot[key] = value
             return
         cls.db.bot_settings.update_one(
             {"_id": "global_config"},
@@ -64,6 +71,7 @@ class DbManager:
     @classmethod
     def delete_bot_config(cls, key: str):
         if cls.db is None:
+            cls._bot.pop(key, None)
             return
         cls.db.bot_settings.update_one({"_id": "global_config"}, {"$unset": {key: ""}})
 

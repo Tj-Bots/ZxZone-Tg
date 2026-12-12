@@ -27,6 +27,9 @@ from bot.helper.qbt_manager import QBT
 from bot.helper.status_ui import build_status_text, status_keyboard, render_task_text, user_label
 from bot.helper.upload_utils import make_upload_reply_anchor, send_task_completed, safe_name, send_with_optional_reply
 from bot.helper.fmt import note, denied, esc
+from bot.helper.buttons import btn, markup
+from bot.helper.leech_opts import final_name, caption as leech_caption, excluded, mediainfo_on, ytdlp_options
+from bot.helper.mediainfo import mediainfo_link
 from bot.helper.restart import TaskDict
 from bot.helper.task_msgs import cancelled_text, failed_text
 
@@ -76,12 +79,9 @@ def _clean_name(value, fallback):
 
 
 def _apply_leech_affixes(file_path, user_data):
+    """Regex remname, prefix and suffix from /us, applied to the file on disk."""
     directory, filename = os.path.split(file_path)
-    base, ext = os.path.splitext(filename)
-    prefix = user_data.get("file_prefix") if user_data.get("file_prefix") is not None else ZxConfig.FILE_PREFIX
-    suffix = user_data.get("file_suffix") if user_data.get("file_suffix") is not None else ZxConfig.FILE_SUFFIX
-    updated = f"{prefix + ' ' if prefix else ''}{base}{' ' + suffix if suffix else ''}{ext}".strip()
-    updated = _clean_name(updated, filename)
+    updated = _clean_name(final_name(filename, user_data), filename)
     destination = os.path.join(directory, updated)
     if destination != file_path:
         os.replace(file_path, destination)
@@ -137,6 +137,12 @@ async def _upload_result(task, file_path, start_time, mode):
     upload_reply_id = await make_upload_reply_anchor(upload_source, uploader, target)
     thumb_file = os.path.join(THUMB_DIR, f"{uid}.jpg")
     custom_thumb = thumb_file if os.path.exists(thumb_file) else None
+    file_buttons = None
+    if mediainfo_on(user_data) and uploader is ZxClient.bot and parts:
+        task["stage"] = "MediaInfo"
+        link = await mediainfo_link(parts[0], os.path.basename(file_path))
+        if link:
+            file_buttons = markup([[btn("MediaInfo", url=link, style="primary")]])
     task.setdefault("uploaded_size", 0)
     task.setdefault("uploaded_names", [])
     # Keep one overall byte counter across all split parts of this source file.
@@ -148,7 +154,7 @@ async def _upload_result(task, file_path, start_time, mode):
         size = os.path.getsize(part)
         part_name = os.path.basename(part)
         user_mention = task["user_mention"]
-        caption = safe_name(part_name)
+        caption = leech_caption(part_name, size, user_data)
         last_progress = [time.monotonic(), 0]
         async def progress(current, total):
             if task.get("cancelled"):
@@ -176,17 +182,20 @@ async def _upload_result(task, file_path, start_time, mode):
                 width=width, height=height, thumb=thumb,
                 supports_streaming=True, progress=progress,
                 reply_to_message_id=upload_reply_id,
+                reply_markup=file_buttons,
             )
         elif as_media and is_audio(part):
             await send_with_optional_reply(uploader, "send_audio",
                 chat_id=target, audio=part, caption=caption, progress=progress,
                 reply_to_message_id=upload_reply_id,
+                reply_markup=file_buttons,
             )
         else:
             await send_with_optional_reply(uploader, "send_document",
                 chat_id=target, document=part, caption=caption,
                 thumb=custom_thumb, progress=progress,
                 reply_to_message_id=upload_reply_id,
+                reply_markup=file_buttons,
             )
         task["uploaded_size"] += size
         task["uploaded_names"].append(part_name)
@@ -241,6 +250,7 @@ async def _run_ytdlp(task, url, quality, custom_name=None):
             "no_warnings": True,
             "continuedl": True,
         }
+        opts.update(ytdlp_options(DbManager.get_user_data(uid)))
         shared_cookies = os.path.join("private_files", "Cookies.txt")
         if os.path.isfile(cookie_file):
             opts["cookiefile"] = cookie_file
@@ -358,7 +368,12 @@ async def _run_qbt_inner(task, client, magnet_or_url, custom_name=None):
     if not files:
         raise RuntimeError("Torrent completed but no downloaded files were found")
     await asyncio.to_thread(client.torrents_delete, torrent_hashes=torrent.hash, delete_files=False)
-    for path in files:
+    owner = task["source_message"].from_user
+    user_data = DbManager.get_user_data(owner.id if owner else 0)
+    kept = [p for p in files if not excluded(os.path.basename(p), user_data)]
+    if files and not kept:
+        raise RuntimeError("Every file has an extension excluded in your settings")
+    for path in kept:
         if task.get("cancelled"):
             raise asyncio.CancelledError
         task["file_name"] = os.path.basename(path)
@@ -450,7 +465,7 @@ def load_advanced_leech_handlers():
     bot = ZxClient.bot
     suffix = ZxConfig.CMD_SUFFIX
 
-    @bot.on_message(filters.command([f"ytdlleech{suffix}", "yl"]))
+    @bot.on_message(filters.command([f"ytdlleech{suffix}", f"yl{suffix}"]))
     async def ytdl_command(_, message):
         if not is_authorized(message):
             return await message.reply_text(denied())
@@ -508,7 +523,7 @@ def load_advanced_leech_handlers():
             pass
         asyncio.create_task(_start_task(source_message, "yt-dlp", url, quality, custom))
 
-    @bot.on_message(filters.command([f"qbleech{suffix}", "ql"]))
+    @bot.on_message(filters.command([f"qbleech{suffix}", f"ql{suffix}"]))
     async def qb_command(_, message):
         if not is_authorized(message):
             return await message.reply_text(denied())
