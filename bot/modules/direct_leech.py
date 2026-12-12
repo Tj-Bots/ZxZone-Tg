@@ -20,10 +20,11 @@ from bot.modules.user_settings import THUMB_DIR
 from bot.helper.status_ui import build_status_text, render_task_text, find_task, user_label, task_owner_id, all_tasks
 from bot.helper.upload_utils import make_upload_reply_anchor, send_task_completed, safe_name, send_with_optional_reply
 from bot.helper.qbt_manager import QBT
-from bot.helper.fmt import panel, notice, denied, esc, ok
+from bot.helper.fmt import block, note, kv, notice, denied, esc, ok
 from bot.helper.buttons import btn, markup
 from bot.helper.restart import TaskDict
 from bot.helper.leech_flags import parse_flags, FLAGS_HELP
+from bot.helper.fmt import tree as tree_flags
 from bot.helper.task_msgs import cancelled_text, failed_text
 
 ACTIVE_TASKS = TaskDict()
@@ -79,6 +80,7 @@ async def _cancel_shared_task(gid, reply_target=None, edit_message=None):
 
     task["cancelled"] = True
     task["cancel_notified"] = True
+    task["stage_before"] = task.get("stage", "")
     task["stage"] = "Cancelled"
 
     status_msg = task.get("status_msg") or task.get("message")
@@ -120,7 +122,7 @@ async def _cancel_shared_task(gid, reply_target=None, edit_message=None):
         except Exception:
             pass
 
-    confirmation = cancelled_text(file_name, gid, user_mention)
+    confirmation = cancelled_text(file_name, gid, user_mention, task.get("stage_before", ""), task.get("mode_engine", "Direct"), task.get("started_at"))
     if edit_message:
         try:
             await edit_message.edit_text(confirmation)
@@ -160,14 +162,11 @@ def load_leech_handlers():
         gid = message.matches[0].group(1)
         task = find_task(gid)
         if not task:
-            return await message.reply_text(notice(f"Task <code>{esc(gid)}</code> is already finished or stopped."))
+            return await message.reply_text(f"GID: <code>{esc(gid)}</code> Not Found.")
         if not message.from_user or not _can_cancel(message.from_user.id, task):
-            return await message.reply_text(denied("Only the task owner or an admin can cancel it."))
+            return await message.reply_text("This task is not for you!")
         await message.reply_text(
-            panel("Cancel this task?", [
-                ("Name", f"<code>{esc(task.get('file_name') or 'Task')}</code>"),
-                ("GID", f"<code>{esc(gid)}</code>"),
-            ]),
+            f"{task.get('user_label') or 'User'}\n<b>Cancel this task?</b>\n<code>{esc(task.get('file_name') or 'Task')}</code>",
             reply_to_message_id=message.id,
             reply_markup=markup([[
                 btn("✓ Yes, Cancel", f"zx_cyes_{gid}", "danger"),
@@ -206,10 +205,10 @@ def load_leech_handlers():
             return
         tasks = _own_tasks(message.from_user.id)
         if not tasks:
-            return await message.reply_text(notice("You have no running tasks."))
+            return await message.reply_text("You have no running tasks.")
         uid = message.from_user.id
         await message.reply_text(
-            panel("Cancel all your tasks?", [("Tasks", str(len(tasks)))]),
+            f"<b>Cancel all your tasks?</b>\nTasks: <b>{len(tasks)}</b>",
             reply_to_message_id=message.id,
             reply_markup=markup([[
                 btn("✓ Yes, Cancel", f"zx_caall_yes_{uid}", "danger"),
@@ -229,7 +228,7 @@ def load_leech_handlers():
             for task in _own_tasks(uid):
                 if await _cancel_shared_task(task["gid"]):
                     count += 1
-            await query.message.edit_text(ok("Tasks Cancelled", [("Count", str(count))]))
+            await query.message.edit_text(ok(f"Tasks Cancelled: {count}"))
             await query.answer("Tasks cancelled.")
         else:
             await query.answer("Tasks kept.")
@@ -246,11 +245,11 @@ def load_leech_handlers():
     @bot.on_message(filters.command([f"leech{suffix}", "l"]))
     async def leech_cmd(_, message):
         if not is_authorized(message):
-            return await message.reply_text(denied("You are not authorized to leech here."))
+            return await message.reply_text(denied())
 
         if ZxConfig.DISABLE_LEECH:
             return await message.reply_text(
-                notice("Leech is disabled by the owner.", "Leech Disabled", "fail")
+                "Leech is disabled by the owner."
             )
 
         uid = message.from_user.id if message.from_user else 0
@@ -262,7 +261,7 @@ def load_leech_handlers():
         try:
             args, flags = parse_flags(parts[1] if len(parts) > 1 else "")
         except ValueError as error:
-            return await message.reply_text(notice(esc(str(error)), "Invalid Flag", "fail"))
+            return await message.reply_text(esc(str(error)))
         custom_name = flags.get("n")
         reply_source = message.reply_to_message
         telegram_source = None
@@ -284,14 +283,17 @@ def load_leech_handlers():
             suggested = getattr(media, "file_name", None) or getattr(media, "file_unique_id", None) or f"telegram_file_{message.id}"
             file_name = sanitize_filename(suggested, f"zx_file_{message.id}")
         if not url and telegram_source is None:
-            rows = [("Usage", f"<code>/leech{suffix} https://link.com</code>"),
-                    ("Telegram file", f"Reply to a file or video with <code>/leech{suffix}</code>")]
-            rows += [(flag, text) for flag, text in FLAGS_HELP]
-            return await message.reply_text(panel("Leech Flags", rows))
+            rows = [f"<code>/leech{suffix} https://link.com</code>",
+                    f"Reply to a file or video with <code>/leech{suffix}</code>"]
+            flag_rows = [f"<code>{flag}</code> : {text}" for flag, text in FLAGS_HELP]
+            return await message.reply_text(
+                note("Leech Command Usage", "\n".join(rows))
+                + "\n<i>Flags you can add:</i>\n" + tree_flags(flag_rows)
+            )
 
         if telegram_source is None and not url.startswith(("http://", "https://")):
             return await message.reply_text(
-                notice("Send a valid HTTP or HTTPS link.", "Invalid Link", "fail")
+                "Send a valid HTTP or HTTPS link."
             )
 
         gid = f"zx{uuid.uuid4().hex[:6]}"
@@ -573,7 +575,7 @@ def load_leech_handlers():
             except Exception:
                 pass
             if not ACTIVE_TASKS.get(gid, {}).get("cancel_notified"):
-                cancel_text = cancelled_text(file_name, gid, user_mention)
+                cancel_text = cancelled_text(file_name, gid, user_mention, ACTIVE_TASKS.get(gid, {}).get("stage", ""), "Direct", start_time)
                 try:
                     await message.reply_text(cancel_text)
                 except Exception:
@@ -586,11 +588,11 @@ def load_leech_handlers():
                 except Exception:
                     pass
                 if not ACTIVE_TASKS.get(gid, {}).get("cancel_notified"):
-                    cancel_text = cancelled_text(file_name, gid, user_mention)
+                    cancel_text = cancelled_text(file_name, gid, user_mention, ACTIVE_TASKS.get(gid, {}).get("stage", ""), "Direct", start_time)
                     await message.reply_text(cancel_text)
             else:
                 LOGGER.error(f"Leech Error: {err_str}")
-                fail_text = failed_text(file_name, ACTIVE_TASKS.get(gid, {}).get("stage"), err_str, user_mention)
+                fail_text = failed_text(file_name, ACTIVE_TASKS.get(gid, {}).get("stage"), err_str, user_mention, "Direct", start_time)
                 await status_msg.edit_text(fail_text)
 
         finally:

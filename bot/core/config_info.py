@@ -129,3 +129,17 @@ def describe(name):
     if name not in USED:
         text += " Not used by this build yet."
     return text
+
+
+# Variables that are read once at startup.
+RESTART_ONLY = {
+    "API_ID", "API_HASH", "BOT_TOKEN", "MONGO_URI", "SESSION_STRING", "CMD_SUFFIX",
+    "SYNC_REPO_URL", "SYNC_BRANCH", "SERVER_URL", "SERVER_PORT",
+}
+
+
+def mask(value):
+    value = str(value)
+    if len(value) <= 6:
+        return "*" * len(value)
+    return value[:3] + "*" * min(12, len(value) - 6) + value[-3:]

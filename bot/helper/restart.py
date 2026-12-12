@@ -6,7 +6,7 @@ from datetime import datetime
 
 from bot import BOT_VERSION, LOGGER
 from bot.core.config_manager import ZxConfig
-from bot.helper.fmt import esc, panel, tree
+from bot.helper.fmt import esc, head, tree
 
 TASKS_FILE = "active_tasks.json"
 RESTART_FILE = ".restartmsg"
@@ -76,7 +76,7 @@ def _now():
     return datetime.now().astimezone()
 
 
-def restart_text(stopped):
+def restart_text(stopped, heading="Bot Restarted!"):
     now = _now()
     rows = [
         ("Date", now.strftime("%d/%m/%Y")),
@@ -84,12 +84,14 @@ def restart_text(stopped):
         ("TimeZone", esc(now.tzname() or "UTC")),
         ("Version", esc(BOT_VERSION)),
     ]
-    text = f"㊂ <b>Bot Restarted!</b>\n{tree(rows, bullet='')}"
+    text = f"{head(heading)}\n{tree(rows, sep=':')}"
     if stopped:
-        lines = [f"<code>{esc(t['name'][:60])}</code> | {esc(t['user'])}" for t in stopped[:10]]
-        if len(stopped) > 10:
-            lines.append(f"and {len(stopped) - 10} more")
-        text += "\n\n" + panel("Tasks Stopped By Restart", lines, "fail")
+        by_user = {}
+        for item in stopped:
+            by_user.setdefault((item.get("user_id"), item["user"]), []).append(item)
+        for (uid, name), items in by_user.items():
+            who = f'<a href="tg://user?id={uid}">{esc(name)}</a>' if uid else esc(name)
+            text += f"\n\n{who}: " + " ".join(f"{i} |" for i in range(1, len(items) + 1))
     return text
 
 
@@ -101,7 +103,7 @@ async def send_restart_notice(client):
         with open(RESTART_FILE, encoding="utf-8") as handle:
             saved = json.load(handle)
         os.remove(RESTART_FILE)
-        await client.edit_message_text(saved["chat_id"], saved["message_id"], text)
+        await client.edit_message_text(saved["chat_id"], saved["message_id"], restart_text(stopped, "Restarted Successfully!"))
         if saved["chat_id"] == ZxConfig.OWNER_ID:
             return
     except Exception:

@@ -1,16 +1,16 @@
-"""Message text builders: a title line, then a blockquote tree.
+"""Message text builders in the style of the Go bot (azml-go) and the Python bot (ZxZone-MLB).
 
-    ㊂ <b>Title</b>
-    <blockquote>╭ ➲ <b>Label:</b> value
-    ┠ ➲ ...
-    ╰ ➲ ...</blockquote>
+    ㊂ <b><u>Title :</u></b>
 
-Failures use "✘ <b>Title</b>", successes "✓ <b>Title</b>". Text only.
+    <blockquote><b>╭</b> <b>Label :</b> value
+    ┠ <b>Label :</b> value
+    <b>╰</b> <b>Label :</b> value</blockquote>
+
+Single settings use "➲ <b>Label :</b> value" lines. Errors and finish messages use the
+"Task for / Due To / Mode / Elapsed" tree. Text only.
 """
 import html
 
-OK = "✓"
-FAIL = "✘"
 MARK = "㊂"
 
 
@@ -18,48 +18,74 @@ def esc(value):
     return html.escape(str(value if value is not None else ""))
 
 
-def title(text, mark=MARK):
-    return f"{mark} <b>{text}</b>"
+def title(name):
+    return f"{MARK} <b><u>{name} :</u></b>\n\n"
 
 
-def tree(rows, bullet="➲"):
+def head(text):
+    return f"⌬ <b><i>{text}</i></b>"
+
+
+def tree(rows, sep=" :"):
     """Rows are (label, value) pairs or plain strings. Rendered inside a blockquote."""
     lines = []
     last = len(rows) - 1
     for i, row in enumerate(rows):
         if isinstance(row, (tuple, list)):
-            body = f"{bullet} <b>{row[0]}:</b> {row[1]}" if bullet else f"<b>{row[0]}:</b> {row[1]}"
+            body = f"<b>{row[0]}{sep}</b> {row[1]}"
         else:
-            body = f"{bullet} {row}" if bullet else str(row)
+            body = str(row)
         if last == 0 or i == last:
             mark = "╰"
         elif i == 0:
             mark = "╭"
         else:
             mark = "┠"
-        lines.append(f"{mark} {body}")
+        lines.append(f"<b>{mark}</b> {body}" if mark in "╭╰" else f"{mark} {body}")
     return "<blockquote>" + "\n".join(lines) + "</blockquote>"
 
 
-def panel(name, rows, kind="info"):
-    mark = {"ok": OK, "fail": FAIL}.get(kind, MARK)
-    return f"{title(name, mark)}\n{tree(rows)}"
+def block(name, rows, sep=" :"):
+    return f"{title(name)}{tree(rows, sep)}"
 
 
-def ok(name, rows):
-    return panel(name, rows, "ok")
+def note(name, text):
+    return f"{title(name)}<blockquote>{text}</blockquote>"
 
 
-def fail(name, rows):
-    return panel(name, rows, "fail")
+def kv(label, value):
+    return f"➲ <b>{label} :</b> {value}"
 
 
-def notice(message, name="Notice", kind="info"):
-    return panel(name, [message], kind)
+def notice(text):
+    return text
 
 
-def denied(message="You are not allowed to use this command."):
-    return panel("Access Denied", [message], "fail")
+def ok(text):
+    return f"✓ <b>{text}</b>"
+
+
+def fail(text):
+    return f"✘ <b>{text}</b>"
+
+
+def denied(message=None):
+    return (
+        "⌬ <b>Access Denied!</b>\n"
+        + (f"{message}\n" if message else "You are not authorized to use this bot.\n")
+        + "Contact the bot owner to get authorization."
+    )
+
+
+def stopped(header, user, reason, mode, elapsed):
+    """The Download / Upload Stopped! message."""
+    return (
+        f"<i><b>{header}</b></i>\n\n"
+        f"<blockquote><b>╭</b> <b>Task for:</b> {user}\n"
+        f"┠ <b>Due To:</b> {esc(reason)}\n"
+        f"┠ <b>Mode:</b> {esc(mode)}\n"
+        f"<b>╰</b> <b>Elapsed:</b> {elapsed}</blockquote>"
+    )
 
 
 def mode_tag(engine):

@@ -156,11 +156,11 @@ The first line is the configurable `STATUS_HEADER` (HTML). Set `STATUS_QUOTE=tru
 
 ## ⌬ Settings Panels
 
-Both panels use the same layout: a list of categories as buttons, then a page for each setting with its current value, its default and a one-line description. Every page has Back and Close buttons. Close removes the panel and the command that opened it.
+Both panels follow the layout of the Go bot (azml-go) and ZxZone-MLB: a title line `㊂ User Settings :`, a blockquote tree with the current values, and buttons below. Back and Close are on every page. Close removes the panel and the command that opened it.
 
 ### User Settings: `/usetting`
 
-Categories: Leech Settings (prefix, suffix, upload as media, equal splits, split size, destination, thumbnail), Mirror Settings (prefix, suffix, Gofile token, Drive ID) and Files (`Cookies.txt`, `Token.pickle`). A setting page offers Edit Value (green), Reset (red, when changed), and True or False for on and off settings. While you edit, the Stop Edit button (red) cancels.
+The main page shows your name, username, Telegram DC and language. Leech Settings and Mirror Settings list every value in one tree; a button with a check mark (green) is a toggle that is on or a value that is set. Selecting a value opens its page with the value, a description, `Set` or `Change`, and `Delete`. Files holds `Cookies.txt` and `Token.pickle`. `Reset Setting` clears everything. While you edit, `Stop Edit` cancels, and the prompt times out after 60 seconds.
 
 ### Owner Settings: `/bsetting`
 
@@ -168,7 +168,7 @@ Categories: Config Variables, User Session, Private Files, Aria2c Settings, Shor
 
 | Category | What it does |
 |---|---|
-| Config Variables | Every variable in `config_sample.py`, 10 per page and sorted by name. Edit, reset to the built-in default, or switch booleans. Secret values show only as Set or Not Set, and your message with the new value is deleted. |
+| Config Variables | Every variable in `config_sample.py`, 10 per page and sorted by name. A variable page shows `Variable`, `Description` and the `Value` as a spoiler (masked in groups); booleans show `True` and `False` with the current one checked. Secret values show only as Set or Not Set, and your message with the new value is deleted. |
 | User Session | Shows the user session state and edits `SESSION_STRING` and `USER_TRANSMISSION`. |
 | Private Files | Upload or remove `Cookies.txt` (used by yt-dlp for users without their own), `Token.pickle` and `rclone.conf`. |
 | Aria2c Settings | Stores `ARIA2_OPTIONS`. The current direct engine does not use it yet. |
@@ -179,7 +179,7 @@ A value saved here is stored in MongoDB (when `MONGO_URI` is set) and overrides 
 
 ## ⌬ Restart Notice
 
-After a restart the bot sends `Bot Restarted!` to the owner (and to `BOT_LOG_CHANNEL` when set) with the date, time, time zone (`TIMEZONE`) and version. Tasks that were still running when the bot stopped are listed under it. After `/restart`, the notice replaces the restart message.
+After a restart the bot sends `Bot Restarted!` (`Restarted Successfully!` after `/restart`) to the owner (and to `BOT_LOG_CHANNEL` when set) with the date, time, time zone (`TIMEZONE`) and version. Tasks that were still running when the bot stopped are listed under it. After `/restart`, the notice replaces the restart message.
 
 ## ⌬ Access Management
 

@@ -1,4 +1,5 @@
 import os
+import time
 
 from wzgram import filters
 
@@ -6,7 +7,7 @@ from bot.core.config_manager import ZxConfig
 from bot.core.db_manager import DbManager
 from bot.core.zx_client import ZxClient
 from bot.helper.buttons import btn, markup
-from bot.helper.fmt import denied, esc, notice, ok, title, tree
+from bot.helper.fmt import block, denied, esc, kv, title
 from bot.helper.security import is_authorized
 
 USER_INPUT_STATE = {}
@@ -89,45 +90,81 @@ def _show(uid, data, item, which="value"):
 
 # ---- screens ------------------------------------------------------------
 
-def main_ui(uid):
-    text = "㊂ <b><u>User Settings :</u></b>\n\n<i>Select a category below to view or edit your settings:</i>"
+def _user_tag(user):
+    name = esc(getattr(user, "first_name", None) or str(user.id))
+    return f'<a href="tg://user?id={user.id}">{name}</a>'
+
+
+def _any_changed(uid, data):
+    for cat, items in ITEMS.items():
+        for key, _, kind, *_rest in items:
+            if _is_set(uid, data, key, kind):
+                return True
+    return False
+
+
+def main_ui(user):
+    uid = user.id
+    data = DbManager.get_user_data(uid)
+    username = f"@{user.username}" if getattr(user, "username", None) else "N/A"
+    dc = getattr(user, "dc_id", None) or "N/A"
+    lang = getattr(user, "language_code", None) or "N/A"
+    text = block("User Settings", [
+        ("Name", f"{_user_tag(user)} ( <code>{uid}</code> )"),
+        ("Username", esc(username)),
+        ("Telegram DC", esc(dc)),
+        ("Language", esc(lang)),
+    ])
     rows = [[btn(label, f"us|cat|{key}|{uid}")] for key, label in CATEGORIES]
+    if _any_changed(uid, data):
+        rows.append([btn("Reset Setting", f"us|resetall|{uid}", "danger")])
     rows.append([btn("Close", f"us|close|{uid}", "danger")])
     return text, markup(rows)
 
 
-def category_ui(cat, uid):
+def _display(uid, data, item):
+    key, _, kind, default, _ = item
+    value = _show(uid, data, item)
+    if kind in ("bool",):
+        return f"<i>{value}</i>"
+    return f"<i>{value}</i>" if value in ("Not Set", "Set", "Uploaded") else f"<code>{value}</code>"
+
+
+def category_ui(cat, user):
+    uid = user.id
     label = dict(CATEGORIES)[cat]
     data = DbManager.get_user_data(uid)
     items = ITEMS[cat]
-    rows = []
-    buttons = [btn(item[1], f"us|item|{cat}|{item[0]}|{uid}") for item in items]
-    rows += [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+    lines = [(item[1], _display(uid, data, item)) for item in items]
+    buttons = []
+    for item in items:
+        key, name, kind, *_ = item
+        if kind == "bool":
+            on = bool(data.get(key, item[3]()))
+            buttons.append(btn(f"✓ {name}" if on else name, f"us|tog|{cat}|{key}|{uid}", "success" if on else None))
+        else:
+            is_set = _is_set(uid, data, key, kind)
+            buttons.append(btn(f"✓ {name}" if is_set else name, f"us|item|{cat}|{key}|{uid}", "success" if is_set else None))
+    rows = [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
     rows.append([btn("Back", f"us|main|{uid}", "primary"), btn("Close", f"us|close|{uid}", "danger")])
-    lines = [(item[1], f"<code>{_show(uid, data, item)}</code>") for item in items]
-    return f"{title(label)}\n{tree(lines)}", markup(rows)
+    return block(f"{label} for {_user_tag(user)}", lines), markup(rows)
 
 
 def item_ui(cat, key, uid):
     item = _item(cat, key)
     _, label, kind, _, description = item
     data = DbManager.get_user_data(uid)
-    text = f"{title(esc(label))}\n" + tree([
-        ("Value", f"<code>{_show(uid, data, item)}</code>"),
-        ("Default", f"<code>{_show(uid, data, item, 'default') if kind not in ('file', 'thumb') else 'Not Set'}</code>"),
-        esc(description),
-    ])
-    rows = []
-    if kind == "bool":
-        rows.append([btn("True", f"us|set|{cat}|{key}|1|{uid}", "success"),
-                     btn("False", f"us|set|{cat}|{key}|0|{uid}", "success")])
-    elif kind in ("file", "thumb"):
-        rows.append([btn("Upload" if kind == "file" else "Set Thumbnail", f"us|edit|{cat}|{key}|{uid}", "success")])
-    else:
-        rows.append([btn("Edit Value", f"us|edit|{cat}|{key}|{uid}", "success")])
-    if _is_set(uid, data, key, kind):
-        rows.append([btn("Reset", f"us|reset|{cat}|{key}|{uid}", "danger")])
-    rows.append([btn("Back", f"us|cat|{cat}|{uid}", "primary"), btn("Close", f"us|close|{uid}", "danger")])
+    text = (
+        f"{title(esc(label) + ' Settings')}"
+        f"{kv(esc(label), _display(uid, data, item))}\n\n"
+        f"{kv('Description', f'<i>{esc(description)}</i>')}"
+    )
+    is_set = _is_set(uid, data, key, kind)
+    verb = "Change" if is_set else "Set"
+    row = [btn(f"{verb} {label}", f"us|edit|{cat}|{key}|{uid}", "success")]
+    if is_set:
+        row.append(btn("Delete", f"us|reset|{cat}|{key}|{uid}", "danger"))
+    rows = [row, [btn("Back", f"us|cat|{cat}|{uid}", "primary"), btn("Close", f"us|close|{uid}", "danger")]]
     return text, markup(rows)
 
 
@@ -138,11 +175,11 @@ def edit_ui(cat, key, uid, error=None):
         "file": "Send the file as a document now.",
         "mb": "Send the size in MB now (minimum 10).",
     }
-    rows = [prompts.get(kind, "Send the new value now."), "Send <code>none</code> to clear it."] \
-        if kind not in ("thumb", "file") else [prompts[kind]]
+    prompt = prompts.get(kind, "Send the new value now, or <code>none</code> to clear it.")
+    text = f"{title(esc(label) + ' Settings')}{prompt}\n\n<b>Timeout:</b> 60 sec"
     if error:
-        rows.insert(0, f"✘ {esc(error)}")
-    return f"{title(esc(label))}\n{tree(rows)}", markup([[btn("Stop Edit", f"us|item|{cat}|{key}|{uid}", "danger")]])
+        text += f"\n\n✘ <i>{esc(error)}</i>"
+    return text, markup([[btn("Stop Edit", f"us|item|{cat}|{key}|{uid}", "danger")]])
 
 
 def reset_item(uid, key, kind):
@@ -166,22 +203,22 @@ def load_usetting_handlers():
     @bot.on_message(filters.command([f"usetting{suffix}", "us"]))
     async def usetting_cmd(_, message):
         if not message.from_user or not is_authorized(message):
-            return await message.reply_text(denied("You are not authorized to use the bot."))
+            return await message.reply_text(denied())
         USER_INPUT_STATE.pop(message.from_user.id, None)
-        text, buttons = main_ui(message.from_user.id)
+        text, buttons = main_ui(message.from_user)
         await message.reply_text(text, reply_markup=buttons, reply_to_message_id=message.id)
 
     @bot.on_message(filters.command([f"t{suffix}"]))
     async def thumb_cmd(_, message):
         if not message.from_user or not is_authorized(message):
-            return await message.reply_text(denied("You are not authorized to use the bot."))
+            return await message.reply_text(denied())
         photo = message.reply_to_message.photo if message.reply_to_message else None
         if not photo:
-            return await message.reply_text(notice(f"Reply to a photo with /t{suffix} to set it as your thumbnail."))
+            return await message.reply_text(f"Reply to a photo with <code>/t{suffix}</code> to set it as your thumbnail.")
         uid = message.from_user.id
         await message.reply_to_message.download(file_name=os.path.abspath(os.path.join(THUMB_DIR, f"{uid}.jpg")))
         DbManager.update_user_data(uid, {"thumb_file_id": photo.file_id})
-        await message.reply_text(ok("Thumbnail Saved", ["Your thumbnail is set."]))
+        await message.reply_text("✓ <b>Custom thumbnail saved!</b> <i>It will be attached to all your future leeched files.</i>")
 
     @bot.on_callback_query(filters.regex(r"^us\|"))
     async def usetting_callbacks(_, query):
@@ -205,22 +242,29 @@ def load_usetting_handlers():
 
         USER_INPUT_STATE.pop(uid, None)
         if action == "main":
-            text, buttons = main_ui(uid)
+            text, buttons = main_ui(query.from_user)
         elif action == "cat":
-            text, buttons = category_ui(parts[2], uid)
+            text, buttons = category_ui(parts[2], query.from_user)
+        elif action == "tog":
+            cat, key = parts[2], parts[3]
+            item = _item(cat, key)
+            current = bool(DbManager.get_user_data(uid).get(key, item[3]()))
+            DbManager.update_user_data(uid, {key: not current})
+            text, buttons = category_ui(cat, query.from_user)
+        elif action == "resetall":
+            for items in ITEMS.values():
+                for item in items:
+                    reset_item(uid, item[0], item[2])
+            text, buttons = main_ui(query.from_user)
         elif action == "item":
             text, buttons = item_ui(parts[2], parts[3], uid)
-        elif action == "set":
-            cat, key, value = parts[2], parts[3], parts[4] == "1"
-            DbManager.update_user_data(uid, {key: value})
-            text, buttons = item_ui(cat, key, uid)
         elif action == "reset":
             cat, key = parts[2], parts[3]
             reset_item(uid, key, _item(cat, key)[2])
             text, buttons = item_ui(cat, key, uid)
         elif action == "edit":
             cat, key = parts[2], parts[3]
-            USER_INPUT_STATE[uid] = {"cat": cat, "key": key, "kind": _item(cat, key)[2], "msg": msg}
+            USER_INPUT_STATE[uid] = {"cat": cat, "key": key, "kind": _item(cat, key)[2], "msg": msg, "expires": time.time() + 60}
             text, buttons = edit_ui(cat, key, uid)
         else:
             return await query.answer()
@@ -239,6 +283,9 @@ def load_usetting_handlers():
         if not state:
             return
         if message.text and message.text.startswith("/"):
+            return
+        if time.time() > state.get("expires", time.time() + 60):
+            USER_INPUT_STATE.pop(uid, None)
             return
         cat, key, kind, panel = state["cat"], state["key"], state["kind"], state["msg"]
 

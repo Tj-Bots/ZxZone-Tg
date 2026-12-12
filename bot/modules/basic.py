@@ -6,7 +6,7 @@ from wzgram import filters
 from bot.core.config_manager import ZxConfig
 from bot.core.zx_client import ZxClient
 from bot.helper.buttons import btn, markup
-from bot.helper.fmt import denied, tree, title
+from bot.helper.fmt import block, denied
 from bot.helper.security import is_admin, is_authorized
 from bot.helper.status_ui import build_stats_only, build_status_page, format_uptime
 from bot.helper.sys_stats import STATS_HOME, render_bot_stats, render_os_stats
@@ -27,17 +27,14 @@ def _quick_guide(suffix):
 
 
 def _short_guide(suffix):
-    return (
-        f"{title('Quick Guide')}\n"
-        + tree([
-            f"/leech{suffix} link - direct link, or reply to a file or video",
-            f"/ytdlleech{suffix} link - video with quality choice",
-            f"/qbleech{suffix} link - magnet or torrent link",
-            f"/status{suffix} - running tasks, /c{suffix}_ID cancels one",
-            f"/usetting{suffix} - your own settings",
-            f"Send /leech{suffix} alone to see all flags",
-        ])
-    )
+    return block("Quick Guide", [
+        f"<code>/leech{suffix}</code> link, or reply to a file or video",
+        f"<code>/ytdlleech{suffix}</code> link for a video with quality choice",
+        f"<code>/qbleech{suffix}</code> link for a magnet or torrent",
+        f"<code>/status{suffix}</code> shows running tasks, <code>/c{suffix}_ID</code> cancels one",
+        f"<code>/usetting{suffix}</code> opens your settings",
+        f"Send <code>/leech{suffix}</code> alone to see all flags",
+    ])
 
 
 HELP_HEADER = (

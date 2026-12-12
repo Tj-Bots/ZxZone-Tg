@@ -1,7 +1,7 @@
 import html
 import time
 from bot.helper.utils import format_size, format_time
-from bot.helper.fmt import ok, mode_tag
+from bot.helper.fmt import mode_tag, tree
 
 
 def safe_name(value):
@@ -42,14 +42,14 @@ async def send_task_completed(message, *, file_name, total_size, mode, started, 
         else "File(s) have been Sent. Access via Links..."
     )
     text = (
-        ok("Task Completed", [
+        tree([
             ("Name", f"<code>{safe_name(file_name)}</code>"),
             ("Size", format_size(total_size)),
             ("Elapsed", format_time(time.time() - started)),
             ("Mode", html.escape(mode_tag(mode))),
             ("Total Files", str(files)),
             ("By", user_mention),
-        ])
+        ], sep=":")
         + f"\n\n➲ <b><i>{sent_line}</i></b>"
     )
     try:

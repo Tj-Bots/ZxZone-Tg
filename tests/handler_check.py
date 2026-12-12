@@ -152,11 +152,11 @@ async def main():
     check("confirm buttons", [b.text for b in kb] == ["✓ Yes, Cancel", "✘ No"])
     other = Msg(8, "/c_zxabc"); other.matches = m.matches
     await cancel_cmd(None, other)
-    check("stranger refused", "Access Denied" in other.replies[0][0])
+    check("stranger refused", "not for you" in other.replies[0][0])
     conf = Msg(5, "confirm", reply=m)
     q = Query("zx_cyes_zxabc", conf, uid=5)
     await find_cb(q.data)(None, q)
-    check("yes cancels the task", ACTIVE_TASKS["zxabc"]["cancelled"] and "Task Cancelled" in conf.edits[-1][0] and m.deleted)
+    check("yes cancels the task", ACTIVE_TASKS["zxabc"]["cancelled"] and "Download Stopped!" in conf.edits[-1][0] and m.deleted)
 
     # /status with no tasks, then with tasks
     ACTIVE_TASKS.pop("zxabc")
@@ -216,7 +216,7 @@ async def main():
 
     usage = Msg(5, "/l"); usage.reply_to_message = None
     await leech(None, usage)
-    check("bare /l shows the flags", "Leech Flags" in usage.replies[0][0] and "-sp 1.5GB" in usage.replies[0][0])
+    check("bare /l shows the flags", "Leech Command Usage" in usage.replies[0][0] and "-sp 1.5GB" in usage.replies[0][0])
 
     # cancelall
     ca = [f for flt, f in bot.msg if f.__name__ == "cancel_all_cmd"][0]

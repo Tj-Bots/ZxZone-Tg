@@ -77,7 +77,7 @@ for page in range(1, (total + 9) // 10 + 1):
     screen(f"vars {page}", bot_settings.vars_ui(page))
 for name in ZxConfig.names():
     screen(f"var {name}", bot_settings.var_ui(name, 1))
-    screen(f"edit {name}", (bot_settings.edit_ui(name, 1)))
+    screen(f"edit {name}", (bot_settings.edit_ui(name, 1, False, "bad")))
 for key in bot_settings.GROUPS:
     screen(f"group {key}", bot_settings.group_ui(key))
     for v in bot_settings.GROUPS[key][1]:
@@ -91,9 +91,9 @@ ZxConfig.DISABLE_LEECH = True
 print([[b.text for b in r] for r in bot_settings.var_ui("DISABLE_LEECH", 1)[1].inline_keyboard])
 ZxConfig.DISABLE_LEECH = False
 
-screen("us main", user_settings.main_ui(7))
+screen("us main", user_settings.main_ui(user))
 for cat, _ in user_settings.CATEGORIES:
-    screen(f"us {cat}", user_settings.category_ui(cat, 7))
+    screen(f"us {cat}", user_settings.category_ui(cat, user))
     for item in user_settings.ITEMS[cat]:
         screen(f"us item {item[0]}", user_settings.item_ui(cat, item[0], 7))
         screen(f"us edit {item[0]}", user_settings.edit_ui(cat, item[0], 7, "bad"))
@@ -111,12 +111,15 @@ assert parse_flags("-n Name") == ("", {"n": "Name"}), "flags name only"
 check_text("short", basic._short_guide(""))
 check_text("full", basic.full_help(""))
 print(basic.full_help("")[:600])
-check_text("restart", restart.restart_text([{"name": "a<b", "user": "@x"}]))
-print(restart.restart_text([{"name": "a<b", "user": "@x"}]))
+check_text("restart", restart.restart_text([{"name": "a<b", "user": "@x", "user_id": 7}]))
+print(restart.restart_text([{"name": "a<b", "user": "@x", "user_id": 7}]))
 from bot.helper.task_msgs import cancelled_text, failed_text
 from bot.helper.upload_utils import send_task_completed
-check_text("cancel", cancelled_text("n", "zx1", "u"))
+check_text("cancel", cancelled_text("n", "zx1", "u", "Downloading", "Direct", time.time() - 5))
+print(cancelled_text("n", "zx1", "u", "Downloading", "Direct", time.time() - 5))
 check_text("fail", failed_text("n", "Downloading", "boom <x>", "u"))
+from bot.helper.fmt import denied
+check_text("denied", denied())
 print(failed_text("n", "Downloading", "boom <x>", "u"))
 
 print("FAILURES:" if failures else "all checks passed")
