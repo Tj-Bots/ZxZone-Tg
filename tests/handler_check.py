@@ -58,7 +58,8 @@ class Msg:
         self.reply_to_message = reply
         self.command = text.lstrip("/").split()
         self.link = None
-        self.document = self.photo = None
+        self.document = self.photo = self.video = self.audio = self.animation = self.voice = self.video_note = None
+        self.caption = None
 
     async def delete(self):
         self.deleted = True
@@ -164,6 +165,81 @@ async def main():
     from bot.modules import basic
     await st(None, m)
     check("status without tasks shows stats only", "Bot Stats" in m.replies[0][0] and "Name:" not in m.replies[0][0])
+
+    # leech on a Telegram file: replied, own caption, with flags, and the usage text
+    import os, tempfile
+    from bot.modules import direct_leech
+    ZxConfig.ALLOWED_GROUPS = "5"
+    leech = [f for flt, f in bot.msg if f.__name__ == "leech_cmd"][0]
+    seen = {}
+
+    class Media:
+        file_name = "movie.mkv"
+        file_unique_id = "u1"
+
+    class Source(Msg):
+        def __init__(self):
+            super().__init__(5, "")
+            self.document = Media()
+
+        async def download(self, file_name=None, progress=None):
+            seen["path"] = file_name
+            os.makedirs(os.path.dirname(file_name), exist_ok=True)
+            open(file_name, "wb").write(b"x" * 100)
+            return file_name
+
+    async def run(msg):
+        direct_leech.ACTIVE_TASKS.clear()
+        stop = RuntimeError("stop after download")
+        orig = direct_leech.split_file
+
+        async def boom(*a, **k):
+            raise stop
+        direct_leech.split_file = boom
+        try:
+            await leech(None, msg)
+        finally:
+            direct_leech.split_file = orig
+
+    reply_msg = Msg(5, "/l -n Renamed.mkv -d")
+    reply_msg.reply_to_message = Source()
+    reply_msg.id = 77
+    reply_msg.chat = SimpleNamespace(id=5)
+    await run(reply_msg)
+    check("reply file: absolute download path", os.path.isabs(seen.get("path", "")))
+    check("reply file: -n name used", seen.get("path", "").endswith("Renamed.mkv"))
+
+    own = Source(); own.text = None; own.caption = "/l"; own.chat = SimpleNamespace(id=5)
+    seen.clear()
+    await run(own)
+    check("command in the media caption", seen.get("path", "").endswith("movie.mkv"))
+
+    usage = Msg(5, "/l"); usage.reply_to_message = None
+    await leech(None, usage)
+    check("bare /l shows the flags", "Leech Flags" in usage.replies[0][0] and "-sp 1.5GB" in usage.replies[0][0])
+
+    # cancelall
+    ca = [f for flt, f in bot.msg if f.__name__ == "cancel_all_cmd"][0]
+    mine = Msg(5, "/ca")
+    direct_leech.ACTIVE_TASKS["zxq"] = {"gid": "zxq", "file_name": "a", "stage": "Downloading", "source_message": mine,
+                                         "user_mention": "U", "cancelled": False, "runner": None, "status_msg": None}
+    await ca(None, mine)
+    check("cancelall asks to confirm", "Cancel all your tasks?" in mine.replies[0][0])
+    conf = Msg(5, "c", reply=mine)
+    q = Query("zx_caall_yes_5", conf, uid=5)
+    await find_cb(q.data)(None, q)
+    check("cancelall cancels", direct_leech.ACTIVE_TASKS["zxq"]["cancelled"] and "Tasks Cancelled" in conf.edits[-1][0])
+    direct_leech.ACTIVE_TASKS.pop("zxq", None)
+
+    # help menu
+    hc = [f for flt, f in bot.msg if f.__name__ == "help_cmd"][0]
+    hm = Msg(1, "/help"); await hc(None, hm)
+    check("help menu", "Help Guide Menu" in hm.replies[0][0])
+    pm = Msg(1, "p", reply=hm)
+    q = Query("bt_hg_basic_1", pm); await find_cb(q.data)(None, q)
+    check("help page", "Basic Commands" in pm.edits[-1][0])
+    q = Query("sx_bot_1", pm); await find_cb(q.data)(None, q)
+    check("stats page", "BOT STATISTICS" in pm.edits[-1][0])
 
     # user settings
     us = [f for flt, f in bot.msg if f.__name__ == "usetting_cmd"][0]

@@ -99,6 +99,15 @@ for cat, _ in user_settings.CATEGORIES:
         screen(f"us edit {item[0]}", user_settings.edit_ui(cat, item[0], 7, "bad"))
 
 check_text("quick", basic._quick_guide(""))
+for page in ("basic", "users", "admin"):
+    check_text(f"help {page}", basic.help_page(page, ""))
+check_markup("help menu", basic.help_menu(1))
+from bot.helper import sys_stats
+check_text("stats bot", sys_stats.render_bot_stats())
+check_text("stats os", sys_stats.render_os_stats())
+from bot.helper.leech_flags import parse_flags
+assert parse_flags("https://x.y/f.mkv -n My New Name.mkv -d -sp 1.5GB") == ("https://x.y/f.mkv", {"n": "My New Name.mkv", "d": True, "sp": 1610612736}), "flags"
+assert parse_flags("-n Name") == ("", {"n": "Name"}), "flags name only"
 check_text("short", basic._short_guide(""))
 check_text("full", basic.full_help(""))
 print(basic.full_help("")[:600])

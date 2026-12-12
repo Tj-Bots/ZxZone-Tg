@@ -38,6 +38,7 @@
 - [Overview](#-overview)
 - [Features](#-features)
 - [Commands](#-commands)
+- [Leech Flags](#-leech-flags)
 - [Status Message](#-status-message)
 - [Settings Panels](#-settings-panels)
 - [Restart Notice](#-restart-notice)
@@ -90,9 +91,10 @@ The command suffix is configurable through `CMD_SUFFIX`. If a suffix is configur
 
 | Command | Purpose | Access |
 |---|---|---|
-| `/start` | Quick guide with Help and Close buttons | Available users |
-| `/help` | Full command list by category | Available users |
-| `/status` | Running tasks and bot stats (alias `/st`) | Authorized users |
+| `/start` | Welcome message with Updates, Group, Help and Close buttons | Available users |
+| `/help` | Help menu: Basic, Users, Owner & Admin pages | Available users |
+| `/status` | Running tasks and bot stats (aliases `/s`, `/status me` for your own) | Authorized users |
+| `/stats` | Bot Stats (RAM, swap, disk) and OS Stats pages | Authorized users |
 | `/ping` | Check response latency and uptime | Available users |
 | `/leech` | Leech a direct link or a replied file (alias `/l`) | According to bot authorization |
 | `/ytdlleech` | Leech a video stream with yt-dlp (alias `/yl`) | According to bot authorization and feature settings |
@@ -105,9 +107,24 @@ The command suffix is configurable through `CMD_SUFFIX`. If a suffix is configur
 | `/rmadmin` | Remove admin status from a user | Owner only |
 | `/log` | Retrieve the runtime log when available | Owner only |
 | `/restart` | Restart the bot | Owner only |
+| `/cancelall` | Cancel all your tasks after a confirmation (alias `/ca`) | Task owner |
+| `/t` | Reply to a photo to set it as your thumbnail | Authorized users |
 | `/c_TASKID` | Cancel a task after a confirmation (`/cancel_TASKID` also works) | Task owner and admins |
 
 > **Note:** The exact behavior of feature commands is controlled by the running configuration. Use the bot's `/help` response for the command menu currently registered by that instance.
+
+## ⌬ Leech Flags
+
+Send `/leech` alone to see the flags. They work with a link, a replied file or video, and a file sent with `/leech` in its caption.
+
+| Flag | What it does |
+|---|---|
+| `-n name` | New file name |
+| `-d` | Upload as document |
+| `-med` | Upload as media |
+| `-sp 1.5GB` | Split size for this task |
+
+Example: `/leech https://example.com/file.mkv -n Movie.mkv -d -sp 1GB`
 
 ## ⌬ Status Message
 
