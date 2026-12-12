@@ -1,6 +1,6 @@
 <div align="center">
 
-# ZxZone
+# ⚡ ZxZone
 
 ### Telegram Cloud Engine
 
@@ -11,15 +11,39 @@
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Platform](https://img.shields.io/badge/Platform-Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)
 ![Deployment](https://img.shields.io/badge/Deploy-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Colab](https://img.shields.io/badge/Google-Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)
+
+[![GitHub Stars](https://img.shields.io/github/stars/Tj-Bots/ZxZone-Tg?style=for-the-badge&logo=github&label=Stars)](https://github.com/Tj-Bots/ZxZone-Tg/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/Tj-Bots/ZxZone-Tg?style=for-the-badge&logo=github&label=Forks)](https://github.com/Tj-Bots/ZxZone-Tg/network/members)
 
 <br>
 
-[![GitHub Stars](https://img.shields.io/github/stars/obscure-n8/ZxZone-Tg?style=for-the-badge&logo=github&label=Stars)](https://github.com/obscure-n8/ZxZone-Tg/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/obscure-n8/ZxZone-Tg?style=for-the-badge&logo=github&label=Forks)](https://github.com/obscure-n8/ZxZone-Tg/network/members)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Tj-Bots/ZxZone-Tg/blob/main/colab/ZxZone.ipynb)
+
+**[Features](#feature-highlights) · [Commands](#commands) · [Configuration](#configuration) · [Deployment](#deployment) · [Troubleshooting](#logs--troubleshooting)**
 
 </div>
 
 ---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Feature Highlights](#feature-highlights)
+- [Commands](#commands)
+- [Settings Panels](#settings-panels)
+- [Access Management](#access-management)
+- [Configuration](#configuration)
+- [Run Locally](#run-locally)
+- [Deployment](#deployment)
+  - [VPS (Docker Compose)](#vps-deployment-docker-compose)
+  - [Google Colab](#google-colab-deployment)
+  - [Heroku](#heroku-deployment)
+  - [Plain Docker](#plain-docker-without-compose)
+- [Project Structure](#project-structure)
+- [Logs & Troubleshooting](#logs--troubleshooting)
+- [Security Notes](#security-notes)
+- [Credits](#credits)
 
 ## Overview
 
@@ -120,7 +144,7 @@ Sample templates are included as `config_sample.py` (for `config.py`) and `.env.
 ### 1. Get the source
 
 ```bash
-git clone YOUR_REPOSITORY_URL
+git clone https://github.com/Tj-Bots/ZxZone-Tg.git
 cd YOUR_REPOSITORY_DIRECTORY
 ```
 
@@ -171,7 +195,7 @@ bash start.sh
 | Platform | Configuration | Start method |
 |---|---|---|
 | [VPS](#vps-deployment-docker-compose) | `.env` | Docker Compose |
-| [Google Colab](#google-colab-deployment) | Colab Secrets | `python3 -m bot.main` |
+| [Google Colab](#google-colab-deployment) | Notebook form or Colab Secrets | One-click notebook, or `python3 -m bot.main` |
 | [Heroku](#heroku-deployment) | Config Vars | `heroku.yml` |
 
 Run only one instance per bot token at a time.
@@ -191,7 +215,7 @@ docker compose version
 ### 2. Get the source and configure
 
 ```bash
-git clone YOUR_REPOSITORY_URL zxzone
+git clone https://github.com/Tj-Bots/ZxZone-Tg.git zxzone
 cd zxzone
 cp .env.example .env
 chmod 600 .env
@@ -253,10 +277,24 @@ No ports are published. The qBittorrent WebUI listens only on `127.0.0.1` inside
 
 > **Restriction:** Google's [Colab FAQ](https://research.google.com/colaboratory/faq.html) disallows torrents, peer-to-peer file sharing, file hosting and media serving on managed runtimes. Keep torrents disabled there, and check that your use of the bot is permitted. A VPS is the better choice for continuous use. Colab runtimes are temporary.
 
+### Option A · One-click notebook (recommended)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Tj-Bots/ZxZone-Tg/blob/main/colab/ZxZone.ipynb)
+
+1. Open the notebook with the badge above.
+2. **Install** — press ▶️ once (about 1–2 minutes).
+3. **Settings** — fill the required fields (`API_ID`, `API_HASH`, `BOT_TOKEN`, `OWNER_ID`) and press ▶️.
+4. **Run** — press ▶️; the bot starts and live logs stream under the cell. Stop the cell to stop the bot.
+5. **Update** *(optional)* — stop the Run cell, run the Update cell, then start Run again.
+
+The notebook installs from this repository by default (`REPO` in the Install cell); change it only if you use your own fork. Values entered in the form live only in the runtime, so **do not share the notebook after filling the form** — or leave the fields empty and use the Colab **Secrets** panel instead.
+
+### Option B · Manual cells
+
 Add `API_ID`, `API_HASH`, `BOT_TOKEN`, `OWNER_ID` and (optionally) `MONGO_URI` in the Colab **Secrets** panel and enable notebook access for each. Then run these cells.
 
 ```python
-!git clone YOUR_REPOSITORY_URL zxzone
+!git clone https://github.com/Tj-Bots/ZxZone-Tg.git zxzone
 %cd zxzone
 !apt-get -qq update && apt-get -qq install -y ffmpeg mediainfo libmagic1 p7zip-full aria2
 !pip install -q -r requirements.txt
@@ -289,13 +327,13 @@ Heroku builds the `Dockerfile` using `heroku.yml`. Review Heroku's Acceptable Us
 
 ```bash
 heroku login
-git clone YOUR_REPOSITORY_URL zxzone
+git clone https://github.com/Tj-Bots/ZxZone-Tg.git zxzone
 cd zxzone
 heroku create YOUR_APP_NAME
 heroku stack:set container -a YOUR_APP_NAME
 heroku config:set -a YOUR_APP_NAME \
   API_ID=... API_HASH=... BOT_TOKEN=... OWNER_ID=... MONGO_URI='...' \
-  SYNC_REPO_URL=YOUR_PUBLIC_REPOSITORY_URL SYNC_BRANCH=main
+  SYNC_REPO_URL=https://github.com/Tj-Bots/ZxZone-Tg SYNC_BRANCH=main
 git push heroku main
 heroku ps:scale worker=1 -a YOUR_APP_NAME
 ```
@@ -321,13 +359,15 @@ This form has no persistent volumes. Write values in `.env` without quotes when 
 ## Project Structure
 
 ```text
-ZxZone-Tg-main/
+ZxZone-Tg/
 ├── bot/
 │   ├── core/
 │   ├── helper/
 │   ├── modules/
 ├── config_sample.py
 ├── .env.example
+├── colab/
+│   └── ZxZone.ipynb
 ├── .dockerignore
 ├── docker-compose.yml
 ├── requirements.txt
@@ -357,6 +397,14 @@ The bot writes runtime output to `zxzone.log` (`data/logs/zxzone.log` with Docke
 - Use only content and services you are authorized to access.
 - Back up important configuration and database data securely.
 
+## Security Notes
+
+- Keep all credentials private.
+- Restrict owner and admin access to trusted accounts.
+- Do not expose private configuration files or session data.
+- Use only content and services you are authorized to access.
+- Back up important configuration and database data securely.
+
 ## Credits
 
 <div align="center">
@@ -366,6 +414,8 @@ The bot writes runtime output to `zxzone.log` (`data/logs/zxzone.log` with Docke
 # **Obscure-n8**
 
 **ZxZone**
+
+Fork maintained by [Tj-Bots](https://github.com/Tj-Bots/ZxZone-Tg)
 
 </div>
 
