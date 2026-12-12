@@ -1,13 +1,13 @@
 import os
-import re
+
 from wzgram import filters
-from wzgram.types import InlineKeyboardMarkup, InlineKeyboardButton
+
 from bot.core.config_manager import ZxConfig
 from bot.core.db_manager import DbManager
 from bot.core.zx_client import ZxClient
+from bot.helper.buttons import btn, markup
+from bot.helper.fmt import denied, esc, notice, title, tree
 from bot.helper.security import is_authorized
-from bot.helper.utils import format_size
-from bot.helper.ui import panel, notice, title, header, tree, SEP
 
 USER_INPUT_STATE = {}
 THUMB_DIR = "thumbnails"
@@ -15,9 +15,35 @@ USER_FILES_DIR = "user_files"
 os.makedirs(THUMB_DIR, exist_ok=True)
 os.makedirs(USER_FILES_DIR, exist_ok=True)
 
+# key -> (label, kind, default getter, description)
+#   kind: str, bool, mb (stored in bytes), thumb, file
+CATEGORIES = [
+    ("leech", "Leech Settings"),
+    ("mirror", "Mirror Settings"),
+    ("files", "Files"),
+]
 
-def _buttons(rows):
-    return InlineKeyboardMarkup(rows)
+ITEMS = {
+    "leech": [
+        ("file_prefix", "Leech Prefix", "str", lambda: ZxConfig.FILE_PREFIX, "Text added before the name of every file you leech."),
+        ("file_suffix", "Leech Suffix", "str", lambda: ZxConfig.FILE_SUFFIX, "Text added after the name of every file you leech."),
+        ("upload_as_media", "Upload As Media", "bool", lambda: ZxConfig.UPLOAD_AS_MEDIA, "Send videos and audio as media instead of documents."),
+        ("equal_splits", "Equal Splits", "bool", lambda: ZxConfig.EQUAL_PARTS, "Split large files into parts of equal size."),
+        ("split_size", "Split Size", "mb", lambda: ZxConfig.DEFAULT_SPLIT_SIZE, "Largest size of one uploaded part, in MB. Minimum 10."),
+        ("leech_dest", "Leech Destination", "str", lambda: "Current Chat", "Chat ID that receives your files. Used when private delivery is off."),
+        ("thumb", "Thumbnail", "thumb", lambda: "", "Cover image used for your uploaded files."),
+    ],
+    "mirror": [
+        ("mirror_prefix", "Mirror Prefix", "str", lambda: "", "Text added before the name of every mirrored file."),
+        ("mirror_suffix", "Mirror Suffix", "str", lambda: "", "Text added after the name of every mirrored file."),
+        ("gofile_token", "Gofile Token", "secret", lambda: "", "Your Gofile account token."),
+        ("gdrive_id", "GDrive ID", "str", lambda: "", "Your Google Drive folder ID for mirrored files."),
+    ],
+    "files": [
+        ("cookies", "Cookies.txt", "file", lambda: "", "Cookies used by yt-dlp for sites that need a login."),
+        ("token", "Token.pickle", "file", lambda: "", "Google Drive token file for your own Drive uploads."),
+    ],
+}
 
 
 def _user_file(uid, kind):
@@ -26,86 +52,111 @@ def _user_file(uid, kind):
     return os.path.join(folder, "Cookies.txt" if kind == "cookies" else "Token.pickle")
 
 
-def _has_user_file(uid, kind):
-    return os.path.isfile(_user_file(uid, kind))
+def _item(cat, key):
+    for item in ITEMS[cat]:
+        if item[0] == key:
+            return item
+    raise KeyError(key)
 
 
-def build_usetting_ui(user):
-    uid = user.id
+def _has_thumb(uid, data):
+    return os.path.exists(os.path.join(THUMB_DIR, f"{uid}.jpg")) or bool(data.get("thumb_file_id"))
+
+
+def _is_set(uid, data, key, kind):
+    if kind == "file":
+        return os.path.isfile(_user_file(uid, key))
+    if kind == "thumb":
+        return _has_thumb(uid, data)
+    return key in data and data[key] not in (None, "")
+
+
+def _show(uid, data, item, which="value"):
+    key, _, kind, default, _ = item
+    if kind == "file":
+        return "Uploaded" if os.path.isfile(_user_file(uid, key)) else "Not Set"
+    if kind == "thumb":
+        return "Set" if _has_thumb(uid, data) else "Not Set"
+    value = default() if which == "default" else data.get(key, default())
+    if kind == "secret":
+        return "Set" if value else "Not Set"
+    if kind == "bool":
+        return "True" if value else "False"
+    if kind == "mb":
+        return f"{int(value) // (1024 * 1024)} MB" if value else "Not Set"
+    return esc(str(value)) if value not in ("", None) else "Not Set"
+
+
+# ---- screens ------------------------------------------------------------
+
+def main_ui(uid):
+    text = "㊂ <b><u>User Settings :</u></b>\n\n<i>Select a category below to view or edit your settings:</i>"
+    rows = [[btn(label, f"us|cat|{key}|{uid}")] for key, label in CATEGORIES]
+    rows.append([btn("Close", f"us|close|{uid}", "danger")])
+    return text, markup(rows)
+
+
+def category_ui(cat, uid):
+    label = dict(CATEGORIES)[cat]
     data = DbManager.get_user_data(uid)
-    mirror_prefix = data.get("mirror_prefix", "") or "None"
-    mirror_suffix = data.get("mirror_suffix", "") or "None"
-    leech_prefix = data.get("file_prefix", ZxConfig.FILE_PREFIX) or "None"
-    leech_suffix = data.get("file_suffix", ZxConfig.FILE_SUFFIX) or "None"
-    as_media = data.get("upload_as_media", ZxConfig.UPLOAD_AS_MEDIA)
-    has_thumb = os.path.exists(os.path.join(THUMB_DIR, f"{uid}.jpg")) or bool(data.get("thumb_file_id"))
-    text = panel("ZxZone User Settings", [
-        ("User", user.mention),
-        ("Mirror Prefix", f"<code>{mirror_prefix}</code>"),
-        ("Mirror Suffix", f"<code>{mirror_suffix}</code>"),
-        ("Leech Prefix", f"<code>{leech_prefix}</code>"),
-        ("Leech Suffix", f"<code>{leech_suffix}</code>"),
-        ("Upload As", f"<code>{'Media' if as_media else 'Document'}</code>"),
-        ("Thumbnail", f"<code>{'Set' if has_thumb else 'Not Set'}</code>"),
-    ])
-    return text, _buttons([
-        [InlineKeyboardButton("Mirror Settings", callback_data=f"us_mirror_{uid}")],
-        [InlineKeyboardButton("Leech Settings", callback_data=f"us_leech_{uid}")],
-        [InlineKeyboardButton("Add Files", callback_data=f"us_files_{uid}")],
-        [InlineKeyboardButton("Close", callback_data=f"us_close_{uid}")],
-    ])
+    items = ITEMS[cat]
+    rows = []
+    buttons = [btn(item[1], f"us|item|{cat}|{item[0]}|{uid}") for item in items]
+    rows += [buttons[i:i + 2] for i in range(0, len(buttons), 2)]
+    rows.append([btn("Back", f"us|main|{uid}", "primary"), btn("Close", f"us|close|{uid}", "danger")])
+    lines = [(item[1], f"<code>{_show(uid, data, item)}</code>") for item in items]
+    return f"{title(label)}\n{tree(lines)}", markup(rows)
 
 
-def _mirror_ui(uid):
+def item_ui(cat, key, uid):
+    item = _item(cat, key)
+    _, label, kind, _, description = item
     data = DbManager.get_user_data(uid)
-    text = panel("Mirror Settings", [
-        ("Prefix", f"<code>{data.get('mirror_prefix') or 'None'}</code>"),
-        ("Suffix", f"<code>{data.get('mirror_suffix') or 'None'}</code>"),
-        ("Gofile Token", f"<code>{'Set' if data.get('gofile_token') else 'Not Set'}</code>"),
-        ("GDrive ID", f"<code>{data.get('gdrive_id') or 'Not Set'}</code>"),
+    text = f"{title(esc(label))}\n" + tree([
+        ("Value", f"<code>{_show(uid, data, item)}</code>"),
+        ("Default", f"<code>{_show(uid, data, item, 'default') if kind not in ('file', 'thumb') else 'Not Set'}</code>"),
+        esc(description),
     ])
-    rows = [
-        [InlineKeyboardButton("Mirror Prefix", callback_data=f"us_edit_mirror_prefix_{uid}"), InlineKeyboardButton("Mirror Suffix", callback_data=f"us_edit_mirror_suffix_{uid}")],
-        [InlineKeyboardButton("Gofile Token", callback_data=f"us_edit_gofile_token_{uid}"), InlineKeyboardButton("GDrive ID", callback_data=f"us_edit_gdrive_id_{uid}")],
-        [InlineKeyboardButton("Back", callback_data=f"us_main_{uid}")],
-    ]
-    return text, _buttons(rows)
+    rows = []
+    if kind == "bool":
+        rows.append([btn("True", f"us|set|{cat}|{key}|1|{uid}", "success"),
+                     btn("False", f"us|set|{cat}|{key}|0|{uid}", "success")])
+    elif kind in ("file", "thumb"):
+        rows.append([btn("Upload" if kind == "file" else "Set Thumbnail", f"us|edit|{cat}|{key}|{uid}", "success")])
+    else:
+        rows.append([btn("Edit Value", f"us|edit|{cat}|{key}|{uid}", "success")])
+    if _is_set(uid, data, key, kind):
+        rows.append([btn("Reset", f"us|reset|{cat}|{key}|{uid}", "danger")])
+    rows.append([btn("Back", f"us|cat|{cat}|{uid}", "primary"), btn("Close", f"us|close|{uid}", "danger")])
+    return text, markup(rows)
 
 
-def _leech_ui(uid):
-    data = DbManager.get_user_data(uid)
-    media = data.get("upload_as_media", ZxConfig.UPLOAD_AS_MEDIA)
-    thumb = os.path.exists(os.path.join(THUMB_DIR, f"{uid}.jpg")) or bool(data.get("thumb_file_id"))
-    text = panel("Leech Settings", [
-        ("Prefix", f"<code>{data.get('file_prefix') or ZxConfig.FILE_PREFIX or 'None'}</code>"),
-        ("Suffix", f"<code>{data.get('file_suffix') or ZxConfig.FILE_SUFFIX or 'None'}</code>"),
-        ("Thumbnail", f"<code>{'Set' if thumb else 'Not Set'}</code>"),
-        ("Upload As", f"<code>{'Media' if media else 'Document'}</code>"),
-    ])
-    rows = [
-        [InlineKeyboardButton("Leech Prefix", callback_data=f"us_edit_file_prefix_{uid}"), InlineKeyboardButton("Leech Suffix", callback_data=f"us_edit_file_suffix_{uid}")],
-        [InlineKeyboardButton("Thumbnail", callback_data=f"us_thumb_{uid}"), InlineKeyboardButton(f"Upload As: {'Media' if media else 'Document'}", callback_data=f"us_media_{uid}")],
-        [InlineKeyboardButton("Split Size", callback_data=f"us_edit_split_size_{uid}"), InlineKeyboardButton("Leech Destination", callback_data=f"us_edit_leech_dest_{uid}")],
-        [InlineKeyboardButton("Back", callback_data=f"us_main_{uid}")],
-    ]
-    return text, _buttons(rows)
+def edit_ui(cat, key, uid, error=None):
+    _, label, kind, _, _ = _item(cat, key)
+    prompts = {
+        "thumb": "Send a photo now.",
+        "file": "Send the file as a document now.",
+        "mb": "Send the size in MB now (minimum 10).",
+    }
+    rows = [prompts.get(kind, "Send the new value now."), "Send <code>none</code> to clear it."] \
+        if kind not in ("thumb", "file") else [prompts[kind]]
+    if error:
+        rows.insert(0, f"✘ {esc(error)}")
+    return f"{title(esc(label))}\n{tree(rows)}", markup([[btn("Stop Edit", f"us|item|{cat}|{key}|{uid}", "danger")]])
 
 
-def _files_ui(uid):
-    cookies = _has_user_file(uid, "cookies")
-    token = _has_user_file(uid, "token")
-    text = panel("Add Files", [
-        ("Cookies.txt", f"<code>{'Uploaded' if cookies else 'Not Set'}</code>"),
-        ("Token.pickle", f"<code>{'Uploaded' if token else 'Not Set'}</code>"),
-    ], footer="Select a file to upload, replace or remove.")
-    rows = [
-        [InlineKeyboardButton("Cookies.txt - Set or Change", callback_data=f"us_upload_cookies_{uid}")],
-        [InlineKeyboardButton("Remove Cookies", callback_data=f"us_remove_cookies_{uid}")],
-        [InlineKeyboardButton("Token.pickle - Set or Change", callback_data=f"us_upload_token_{uid}")],
-        [InlineKeyboardButton("Remove Token", callback_data=f"us_remove_token_{uid}")],
-        [InlineKeyboardButton("Back", callback_data=f"us_main_{uid}")],
-    ]
-    return text, _buttons(rows)
+def reset_item(uid, key, kind):
+    if kind == "file":
+        path = _user_file(uid, key)
+        if os.path.exists(path):
+            os.remove(path)
+    elif kind == "thumb":
+        path = os.path.join(THUMB_DIR, f"{uid}.jpg")
+        if os.path.exists(path):
+            os.remove(path)
+        DbManager.unset_user_data(uid, "thumb_file_id")
+    else:
+        DbManager.unset_user_data(uid, key)
 
 
 def load_usetting_handlers():
@@ -115,80 +166,57 @@ def load_usetting_handlers():
     @bot.on_message(filters.command([f"usetting{suffix}", "us"]))
     async def usetting_cmd(_, message):
         if not message.from_user or not is_authorized(message):
-            return await message.reply_text(notice("ZxZone Access Denied", "Unauthorized user"))
+            return await message.reply_text(denied("You are not authorized to use the bot."))
         USER_INPUT_STATE.pop(message.from_user.id, None)
-        text, buttons = build_usetting_ui(message.from_user)
+        text, buttons = main_ui(message.from_user.id)
         await message.reply_text(text, reply_markup=buttons, reply_to_message_id=message.id)
 
-    @bot.on_callback_query(filters.regex(r"^us_"))
+    @bot.on_callback_query(filters.regex(r"^us\|"))
     async def usetting_callbacks(_, query):
-        parts = query.data.split("_")
+        parts = query.data.split("|")
         uid = int(parts[-1])
         if query.from_user.id != uid:
-            return await query.answer("This settings menu belongs to another user!", show_alert=True)
-        action = "_".join(parts[1:-1])
-        data = DbManager.get_user_data(uid)
+            return await query.answer("This settings menu belongs to another user.", show_alert=True)
+        action = parts[1]
+        msg = query.message
+
         if action == "close":
             USER_INPUT_STATE.pop(uid, None)
-            return await query.message.delete()
+            reply = msg.reply_to_message
+            await msg.delete()
+            if reply:
+                try:
+                    await reply.delete()
+                except Exception:
+                    pass
+            return
+
+        USER_INPUT_STATE.pop(uid, None)
         if action == "main":
-            USER_INPUT_STATE.pop(uid, None)
-            text, buttons = build_usetting_ui(query.from_user)
-        elif action == "mirror":
-            text, buttons = _mirror_ui(uid)
-        elif action == "leech":
-            text, buttons = _leech_ui(uid)
-        elif action == "files":
-            text, buttons = _files_ui(uid)
-        elif action == "media":
-            DbManager.update_user_data(uid, {"upload_as_media": not data.get("upload_as_media", ZxConfig.UPLOAD_AS_MEDIA)})
-            text, buttons = _leech_ui(uid)
-        elif action == "thumb":
-            has_thumb = os.path.exists(os.path.join(THUMB_DIR, f"{uid}.jpg")) or bool(data.get("thumb_file_id"))
-            rows = [[InlineKeyboardButton("Set / Change Thumbnail", callback_data=f"us_ask_thumb_{uid}")]]
-            if has_thumb:
-                rows.append([InlineKeyboardButton("Remove Thumbnail", callback_data=f"us_del_thumb_{uid}")])
-            rows.append([InlineKeyboardButton("Back", callback_data=f"us_leech_{uid}")])
-            text, buttons = notice("Thumbnail Settings", "Choose an action"), _buttons(rows)
-        elif action == "del_thumb":
-            path = os.path.join(THUMB_DIR, f"{uid}.jpg")
-            if os.path.exists(path): os.remove(path)
-            DbManager.update_user_data(uid, {"thumb_file_id": ""})
-            text, buttons = _leech_ui(uid)
-        elif action.startswith("upload_"):
-            kind = action.replace("upload_", "")
-            USER_INPUT_STATE[uid] = {"field": f"file_{kind}", "msg": query.message}
-            filename = "Cookies.txt" if kind == "cookies" else "Token.pickle"
-            return await query.message.edit_text(
-                notice(f"Upload {filename}", "Send the file as a document. It will be saved and this message will be deleted"),
-                reply_markup=_buttons([[InlineKeyboardButton("Cancel", callback_data=f"us_files_{uid}")]])
-            )
-        elif action.startswith("remove_"):
-            kind = action.replace("remove_", "")
-            path = _user_file(uid, kind)
-            if os.path.exists(path): os.remove(path)
-            text, buttons = _files_ui(uid)
-        elif action.startswith("ask_") or action.startswith("edit_"):
-            field = action[4:] if action.startswith("ask_") else action[5:]
-            USER_INPUT_STATE[uid] = {"field": field, "msg": query.message}
-            prompts = {
-                "thumb": "Send a photo now.",
-                "mirror_prefix": "Send Mirror Prefix, or <code>none</code> to clear.",
-                "mirror_suffix": "Send Mirror Suffix, or <code>none</code> to clear.",
-                "gofile_token": "Send your Gofile token, or <code>none</code> to clear.",
-                "gdrive_id": "Send your Google Drive folder ID, or <code>none</code> to clear.",
-                "file_prefix": "Send Leech Prefix, or <code>none</code> to clear.",
-                "file_suffix": "Send Leech Suffix, or <code>none</code> to clear.",
-                "split_size": "Send split size in MB (minimum 10).",
-                "leech_dest": "Send destination chat ID, or <code>none</code> for default.",
-            }
-            return await query.message.edit_text(
-                notice("Awaiting Input", prompts.get(field, "Send your value.")),
-                reply_markup=_buttons([[InlineKeyboardButton("Cancel", callback_data=f"us_main_{uid}")]])
-            )
+            text, buttons = main_ui(uid)
+        elif action == "cat":
+            text, buttons = category_ui(parts[2], uid)
+        elif action == "item":
+            text, buttons = item_ui(parts[2], parts[3], uid)
+        elif action == "set":
+            cat, key, value = parts[2], parts[3], parts[4] == "1"
+            DbManager.update_user_data(uid, {key: value})
+            text, buttons = item_ui(cat, key, uid)
+        elif action == "reset":
+            cat, key = parts[2], parts[3]
+            reset_item(uid, key, _item(cat, key)[2])
+            text, buttons = item_ui(cat, key, uid)
+        elif action == "edit":
+            cat, key = parts[2], parts[3]
+            USER_INPUT_STATE[uid] = {"cat": cat, "key": key, "kind": _item(cat, key)[2], "msg": msg}
+            text, buttons = edit_ui(cat, key, uid)
         else:
-            text, buttons = _files_ui(uid)
-        await query.message.edit_text(text, reply_markup=buttons)
+            return await query.answer()
+        try:
+            await msg.edit_text(text, reply_markup=buttons)
+        except Exception:
+            pass
+        await query.answer()
 
     @bot.on_message(filters.private | filters.group, group=5)
     async def capture_user_input(_, message):
@@ -198,42 +226,52 @@ def load_usetting_handlers():
         state = USER_INPUT_STATE.get(uid)
         if not state:
             return
-        field = state["field"]
-        panel = state["msg"]
-        if field.startswith("file_"):
-            kind = field.split("_", 1)[1]
-            doc = message.document
-            expected = "Cookies.txt" if kind == "cookies" else "Token.pickle"
-            if not doc:
-                return await message.reply_text(f"✗ Please upload {expected} as a document.")
-            path = _user_file(uid, kind)
-            await message.download(file_name=path)
+        if message.text and message.text.startswith("/"):
+            return
+        cat, key, kind, panel = state["cat"], state["key"], state["kind"], state["msg"]
+
+        async def finish():
             USER_INPUT_STATE.pop(uid, None)
-            try: await message.delete()
-            except Exception: pass
-            text, buttons = _files_ui(uid)
-            return await panel.edit_text(text, reply_markup=buttons)
-        if field == "thumb":
+            try:
+                await message.delete()
+            except Exception:
+                pass
+            text, buttons = item_ui(cat, key, uid)
+            await panel.edit_text(text, reply_markup=buttons)
+
+        async def retry(error):
+            try:
+                await message.delete()
+            except Exception:
+                pass
+            text, buttons = edit_ui(cat, key, uid, error)
+            await panel.edit_text(text, reply_markup=buttons)
+
+        if kind == "file":
+            if not message.document:
+                return await retry("Send the file as a document.")
+            await message.download(file_name=_user_file(uid, key))
+            return await finish()
+        if kind == "thumb":
             if not message.photo:
-                return await message.reply_text("✗ Please send a valid photo.")
+                return await retry("Send a valid photo.")
             await message.download(file_name=os.path.join(THUMB_DIR, f"{uid}.jpg"))
             DbManager.update_user_data(uid, {"thumb_file_id": message.photo.file_id})
-        else:
-            value = (message.text or "").strip()
-            if value.lower() == "none": value = ""
-            if field == "split_size":
-                try:
-                    mb = int(value)
-                    if mb < 10: raise ValueError
-                    value = mb * 1024 * 1024
-                except ValueError:
-                    return await message.reply_text("✗ Enter a valid split size (minimum 10 MB).")
-            DbManager.update_user_data(uid, {field: value})
-        USER_INPUT_STATE.pop(uid, None)
-        try: await message.delete()
-        except Exception: pass
-        if field.startswith("mirror_") or field in ("gofile_token", "gdrive_id"):
-            text, buttons = _mirror_ui(uid)
-        else:
-            text, buttons = _leech_ui(uid)
-        await panel.edit_text(text, reply_markup=buttons)
+            return await finish()
+
+        value = (message.text or "").strip()
+        if not value:
+            return await retry("Send text.")
+        if value.lower() == "none":
+            DbManager.unset_user_data(uid, key)
+            return await finish()
+        if kind == "mb":
+            try:
+                mb = int(value)
+                if mb < 10:
+                    raise ValueError
+            except ValueError:
+                return await retry("Send a whole number, minimum 10.")
+            value = mb * 1024 * 1024
+        DbManager.update_user_data(uid, {key: value})
+        await finish()
