@@ -20,6 +20,7 @@ from bot.modules.direct_leech import load_leech_handlers
 from bot.modules.advanced_leech import load_advanced_leech_handlers
 from bot.modules.user_settings import load_usetting_handlers
 from bot.modules.bot_settings import load_bsetting_handlers
+from bot.modules.mediainfo import load_mediainfo_handlers
 
 async def clear_stale_menu_commands():
     # Telegram keeps a separate list per scope and language, and these take
@@ -49,6 +50,7 @@ async def register_menu_commands():
         BotCommand(f"stats{suffix}", "Show bot and server stats"),
         BotCommand(f"ping{suffix}", "Check the bot latency"),
         BotCommand(f"cancelall{suffix}", "Cancel all your tasks"),
+        BotCommand(f"mediainfo{suffix}", "MediaInfo of a file or link"),
         BotCommand(f"leech{suffix}", "Leech a direct link"),
         BotCommand(f"ytdlleech{suffix}", "Leech a video with yt-dlp"),
         BotCommand(f"qbleech{suffix}", "Leech a torrent or magnet"),
@@ -76,6 +78,7 @@ async def main():
     load_advanced_leech_handlers()
     load_usetting_handlers()
     load_bsetting_handlers()
+    load_mediainfo_handlers()
 
     await register_menu_commands()
     await send_restart_notice(ZxClient.bot)
