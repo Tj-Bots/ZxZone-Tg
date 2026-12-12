@@ -25,4 +25,4 @@ def format_time(seconds: float) -> str:
 def get_progress_bar(percentage: float, length: int = 16) -> str:
     filled = int(length * percentage // 100)
     filled = max(0, min(length, filled))
-    return "■" * filled + "□" * (length - filled)
+    return "●" * filled + "○" * (length - filled)

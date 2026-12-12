@@ -4,6 +4,7 @@ import time
 import psutil
 
 from bot import bot_start_time
+from bot.helper.ui import SEP, title, tree
 from bot.helper.utils import format_size, format_time, get_progress_bar
 
 
@@ -40,18 +41,26 @@ def build_status_text(
     except OSError:
         free_disk = "N/A"
     return (
-        "◈ <b>ZxZone Cloud Engine</b>\n"
-        "────────────────────────\n"
-        f"1. <code>{file_name}</code>\n"
-        f"┌ [{bar}] {pct:.2f}%\n"
-        f"├ Status  : {stage_status}\n"
-        f"├ Size    : {done_size} / {total_size}\n"
-        f"├ Speed   : {speed}/s | ETA: {eta}\n"
-        f"├ Engine  : {engine_name} | User: {user_mention}\n"
-        f"└ Stop    : /cancel_{gid}\n\n"
-        "────────────────────────\n"
-        f"• CPU : {cpu}% | RAM : {ram}% | FREE : {free_disk}\n"
-        f"• UPTIME: {format_uptime()}"
+        f"{title('ZxZone Cloud Engine')}\n"
+        f"{SEP}\n"
+        f"⌬ <code>{file_name}</code>\n"
+        f"{bar} {pct:.2f}%\n"
+        + tree([
+            ("Status", stage_status),
+            ("Size", f"{done_size} / {total_size}"),
+            ("Speed", f"{speed}/s"),
+            ("ETA", eta),
+            ("Engine", engine_name),
+            ("User", user_mention),
+            ("Stop", f"/cancel_{gid}"),
+        ])
+        + f"\n{SEP}\n"
+        + tree([
+            ("CPU", f"{cpu}%"),
+            ("RAM", f"{ram}%"),
+            ("Free", free_disk),
+            ("Uptime", format_uptime()),
+        ])
     )
 
 

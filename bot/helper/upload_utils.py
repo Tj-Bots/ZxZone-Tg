@@ -1,6 +1,7 @@
 import html
 import time
 from bot.helper.utils import format_size, format_time
+from bot.helper.ui import panel, notice, title, header, tree, SEP
 
 
 def safe_name(value):
@@ -34,15 +35,13 @@ async def make_upload_reply_anchor(message, uploader, target_chat):
 
 
 async def send_task_completed(message, *, file_name, total_size, mode, started, user_mention):
-    text = (
-        "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗧𝗮𝘀𝗸 𝗖𝗼𝗺𝗽𝗹𝗲𝘁𝗲𝗱</b>\n"
-        "────────────────────────\n"
-        f"┌ Name  : <code>{safe_name(file_name)}</code>\n"
-        f"├ Size  : {format_size(total_size)}\n"
-        f"├ Mode  : {html.escape(mode)}\n"
-        f"├ Time  : {format_time(time.time() - started)}\n"
-        f"└ User  : {user_mention}"
-    )
+    text = panel("ZxZone Task Completed", [
+        ("Name", f"<code>{safe_name(file_name)}</code>"),
+        ("Size", format_size(total_size)),
+        ("Mode", html.escape(mode)),
+        ("Time", format_time(time.time() - started)),
+        ("User", user_mention),
+    ])
     try:
         return await message.reply_text(text, reply_to_message_id=message.id)
     except Exception:

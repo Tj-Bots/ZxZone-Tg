@@ -5,21 +5,20 @@ from bot.core.config_manager import ZxConfig
 from bot.core.db_manager import DbManager
 from bot.core.zx_client import ZxClient
 from bot.helper.security import is_owner
+from bot.helper.ui import panel, notice, title, header, tree, SEP
 
 OWNER_INPUT_STATE = {}
 
 def build_bsetting_ui() -> tuple[str, InlineKeyboardMarkup]:
-    text = (
-        "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗢𝘄𝗻𝗲𝗿 𝗖𝗼𝗻𝘁𝗿𝗼𝗹 𝗣𝗮𝗻𝗲𝗹</b>\n"
-        "────────────────────────\n"
-        f"┌ Cloud Folder : <code>{ZxConfig.CLOUD_FOLDER_ID or 'Not Set'}</code>\n"
-        f"├ Dump Channel : <code>{ZxConfig.EL_CHANNEL or 'Not Set'}</code>\n"
-        f"├ Leech Mode   : <code>{'Disabled' if ZxConfig.DISABLE_LEECH else 'Active'}</code>\n"
-        f"├ Mirror Mode  : <code>{'Disabled' if ZxConfig.DISABLE_MIRROR else 'Active'}</code>\n"
-        f"├ Torrents     : <code>{'Disabled' if ZxConfig.DISABLE_TORRENTS else 'Active'}</code>\n"
-        f"├ YT-DLP       : <code>{'Disabled' if ZxConfig.DISABLE_YTDLP else 'Active'}</code>\n"
-        f"└ Force Sub    : <code>{ZxConfig.FORCE_SUB_CHANNEL or 'Off'}</code>"
-    )
+    text = panel("ZxZone Owner Control Panel", [
+        ("Cloud Folder", f"<code>{ZxConfig.CLOUD_FOLDER_ID or 'Not Set'}</code>"),
+        ("Dump Channel", f"<code>{ZxConfig.EL_CHANNEL or 'Not Set'}</code>"),
+        ("Leech Mode", f"<code>{'Disabled' if ZxConfig.DISABLE_LEECH else 'Active'}</code>"),
+        ("Mirror Mode", f"<code>{'Disabled' if ZxConfig.DISABLE_MIRROR else 'Active'}</code>"),
+        ("Torrents", f"<code>{'Disabled' if ZxConfig.DISABLE_TORRENTS else 'Active'}</code>"),
+        ("YT-DLP", f"<code>{'Disabled' if ZxConfig.DISABLE_YTDLP else 'Active'}</code>"),
+        ("Force Sub", f"<code>{ZxConfig.FORCE_SUB_CHANNEL or 'Off'}</code>"),
+    ])
 
     buttons = InlineKeyboardMarkup([
         [
@@ -33,11 +32,7 @@ def build_bsetting_ui() -> tuple[str, InlineKeyboardMarkup]:
     return text, buttons
 
 def build_toggles_ui() -> tuple[str, InlineKeyboardMarkup]:
-    text = (
-        "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗙𝗲𝗮𝘁𝘂𝗿𝗲 𝗧𝗼𝗴𝗴𝗹𝗲𝘀</b>\n"
-        "────────────────────────\n"
-        "└ Click any feature to enable or disable live:"
-    )
+    text = notice("ZxZone Feature Toggles", "Click any feature to enable or disable it live")
     buttons = InlineKeyboardMarkup([
         [
             InlineKeyboardButton(f"Leech: {'OFF' if ZxConfig.DISABLE_LEECH else 'ON'}", callback_data="bs_tog_DISABLE_LEECH"),
@@ -64,7 +59,7 @@ def load_bsetting_handlers():
     @bot.on_message(filters.command([f"bsetting{suffix}", "bs"]))
     async def bsetting_cmd(_, message):
         if not message.from_user or not is_owner(message.from_user.id):
-            return await message.reply_text("◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗔𝗰𝗰𝗲𝘀𝘀 𝗗𝗲𝗻𝗶𝗲𝗱</b>\n────────────────────────\n└ Only OWNER_ID can access /bsetting.")
+            return await message.reply_text(notice("ZxZone Access Denied", "Only OWNER_ID can access /bsetting"))
 
         OWNER_INPUT_STATE.pop(message.from_user.id, None)
         text, buttons = build_bsetting_ui()
@@ -73,7 +68,7 @@ def load_bsetting_handlers():
     @bot.on_message(filters.command([f"auth{suffix}", f"unauth{suffix}"]))
     async def auth_cmd(_, message):
         if not message.from_user or not is_owner(message.from_user.id):
-            return await message.reply_text("◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗔𝗰𝗰𝗲𝘀𝘀 𝗗𝗲𝗻𝗶𝗲𝗱</b>\n────────────────────────\n└ Owner only command.")
+            return await message.reply_text(notice("ZxZone Access Denied", "Owner only command"))
 
         is_add = message.command[0].startswith("auth")
         target_id = None
@@ -99,12 +94,12 @@ def load_bsetting_handlers():
                 DbManager.update_bot_config("auth_chats", auth_list)
             status = f"Removed Authorization: <code>{target_id}</code>"
 
-        await message.reply_text(f"◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗔𝗰𝗰𝗲𝘀𝘀 𝗖𝗼𝗻𝘁𝗿𝗼𝗹</b>\n────────────────────────\n└ {status}")
+        await message.reply_text(notice("ZxZone Access Control", status))
 
     @bot.on_message(filters.command([f"addadmin{suffix}", f"rmadmin{suffix}"]))
     async def admin_cmd(_, message):
         if not message.from_user or not is_owner(message.from_user.id):
-            return await message.reply_text("◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗔𝗰𝗰𝗲𝘀𝘀 𝗗𝗲𝗻𝗶𝗲𝗱</b>\n────────────────────────\n└ Owner only command.")
+            return await message.reply_text(notice("ZxZone Access Denied", "Owner only command"))
 
         is_add = message.command[0].startswith("addadmin")
         if message.reply_to_message and message.reply_to_message.from_user:
@@ -112,20 +107,20 @@ def load_bsetting_handlers():
         elif len(message.command) > 1 and message.command[1].isdigit():
             target_id = int(message.command[1])
         else:
-            return await message.reply_text("◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗡𝗼𝘁𝗶𝗰𝗲</b>\n────────────────────────\n└ Reply to a user or provide User ID.")
+            return await message.reply_text(notice("ZxZone Notice", "Reply to a user or provide User ID"))
 
         DbManager.update_user_data(target_id, {"is_admin": is_add})
         action_txt = "Promoted to Admin" if is_add else "Removed from Admin"
-        await message.reply_text(f"◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗔𝗱𝗺𝗶𝗻 𝗖𝗼𝗻𝘁𝗿𝗼𝗹</b>\n────────────────────────\n└ User <code>{target_id}</code>: {action_txt}")
+        await message.reply_text(notice("ZxZone Admin Control", f"User <code>{target_id}</code> : {action_txt}"))
 
     @bot.on_message(filters.command([f"log{suffix}"]))
     async def log_cmd(_, message):
         if not message.from_user or not is_owner(message.from_user.id):
             return
         if os.path.exists("zxzone.log"):
-            await message.reply_document("zxzone.log", caption="◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗦𝘆𝘀𝘁𝗲𝗺 𝗟𝗼𝗴𝘀</b>")
+            await message.reply_document("zxzone.log", caption=title("ZxZone System Logs"))
         else:
-            await message.reply_text("No log file found.")
+            await message.reply_text("✗ No log file found.")
 
     @bot.on_callback_query(filters.regex(r"^bs_"))
     async def bsetting_callbacks(_, query):
@@ -171,9 +166,7 @@ def load_bsetting_handlers():
                 [InlineKeyboardButton("Back", callback_data="bs_main")],
             ])
             await query.message.edit_text(
-                "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗘𝗱𝗶𝘁 𝗩𝗮𝗿𝗶𝗮𝗯𝗹𝗲𝘀</b>\n"
-                "────────────────────────\n"
-                "└ Select a variable to update live:",
+                notice("ZxZone Edit Variables", "Select a variable to update live"),
                 reply_markup=btns,
             )
 
@@ -181,10 +174,10 @@ def load_bsetting_handlers():
             var_name = data.replace("bs_edit_", "")
             OWNER_INPUT_STATE[query.from_user.id] = {"var": var_name, "msg": query.message}
             await query.message.edit_text(
-                "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗨𝗽𝗱𝗮𝘁𝗲 𝗩𝗮𝗿𝗶𝗮𝗯𝗹𝗲</b>\n"
-                "────────────────────────\n"
-                f"┌ Target : <code>{var_name}</code>\n"
-                "└ Send new value now (or <code>none</code> to clear):",
+                panel("ZxZone Update Variable", [
+                    ("Target", f"<code>{var_name}</code>"),
+                    ("Action", "Send the new value now, or <code>none</code> to clear"),
+                ]),
                 reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("Cancel", callback_data="bs_vars")]]),
             )
 

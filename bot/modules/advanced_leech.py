@@ -26,6 +26,7 @@ from bot.modules.user_settings import THUMB_DIR
 from bot.helper.qbt_manager import QBT
 from bot.helper.status_ui import build_status_text, status_keyboard
 from bot.helper.upload_utils import make_upload_reply_anchor, send_task_completed, safe_name, send_with_optional_reply
+from bot.helper.ui import panel, notice, title, header, tree, SEP
 
 TASKS = {}
 PENDING_YTDL = {}
@@ -408,12 +409,12 @@ async def _start_task(message, kind, source, quality=None, custom_name=None):
             pass
         if not task.get("cancel_notified"):
             await message.reply_text(
-                "◈ <b>ZxZone Task Cancelled</b>\n"
-                "────────────────────────\n"
-                f"┌ Name   : <code>{task.get('file_name', initial_name)}</code>\n"
-                f"├ GID    : <code>{gid}</code>\n"
-                "├ Stage  : Removed from Status\n"
-                f"└ User   : {user_mention}"
+                panel("ZxZone Task Cancelled", [
+("Name", f"<code>{task.get('file_name', initial_name)}</code>"),
+("GID", f"<code>{gid}</code>"),
+("Stage", "Removed from Status"),
+("User", user_mention),
+])
             )
     except Exception as exc:
         if task.get("cancelled"):
@@ -423,20 +424,18 @@ async def _start_task(message, kind, source, quality=None, custom_name=None):
                 pass
             if not task.get("cancel_notified"):
                 await message.reply_text(
-                    "◈ <b>ZxZone Task Cancelled</b>\n"
-                    "────────────────────────\n"
-                    f"┌ Name   : <code>{task.get('file_name', initial_name)}</code>\n"
-                    f"├ GID    : <code>{gid}</code>\n"
-                    "├ Stage  : Removed from Status\n"
-                    f"└ User   : {user_mention}"
+                    panel("ZxZone Task Cancelled", [
+("Name", f"<code>{task.get('file_name', initial_name)}</code>"),
+("GID", f"<code>{gid}</code>"),
+("Stage", "Removed from Status"),
+("User", user_mention),
+])
                 )
         else:
             LOGGER.exception("Advanced leech failed")
             try:
                 await status_msg.edit_text(
-                    "◈ <b>ZxZone Task Failed</b>\n"
-                    "────────────────────────\n"
-                    f"└ Reason : <code>{str(exc)[:700]}</code>"
+                    notice("ZxZone Task Failed", f"Reason : <code>{str(exc)[:700]}</code>")
                 )
             except Exception:
                 pass
@@ -455,9 +454,9 @@ def load_advanced_leech_handlers():
     @bot.on_message(filters.command([f"ytdlleech{suffix}", "yl"]))
     async def ytdl_command(_, message):
         if not is_authorized(message):
-            return await message.reply_text("Unauthorized user/chat.")
+            return await message.reply_text(notice("ZxZone Access Denied", "Unauthorized user or chat"))
         if ZxConfig.DISABLE_LEECH or ZxConfig.DISABLE_YTDLP:
-            return await message.reply_text("yt-dlp leech is disabled by owner.")
+            return await message.reply_text(notice("ZxZone System Notice", "yt-dlp leech is disabled by the owner"))
         args = message.text.split(maxsplit=1)
         if len(args) < 2 and message.reply_to_message:
             replied = message.reply_to_message.text or message.reply_to_message.caption or ""
@@ -465,7 +464,7 @@ def load_advanced_leech_handlers():
             if found:
                 args = [message.text, found.group(0).rstrip(")]>.,")]
         if len(args) < 2:
-            return await message.reply_text(f"Usage: <code>/ytdlleech{suffix} M3U8_URL [-n filename.mkv]</code>")
+            return await message.reply_text(notice("ZxZone System Notice", f"Usage : <code>/ytdlleech{suffix} M3U8_URL [-n filename.mkv]</code>"))
         raw = args[1].strip()
         custom = None
         match = re.search(r"\s+-n\s+(.+)$", raw)
@@ -473,7 +472,7 @@ def load_advanced_leech_handlers():
             custom = match.group(1).strip()
             raw = raw[:match.start()].strip()
         if not raw.startswith(("http://", "https://")):
-            return await message.reply_text("Please provide a valid HTTP/HTTPS M3U8 URL.")
+            return await message.reply_text(notice("ZxZone System Notice", "Please provide a valid HTTP/HTTPS M3U8 URL"))
         try:
             info = await asyncio.to_thread(lambda: yt_dlp.YoutubeDL({"quiet": True, "no_warnings": True}).extract_info(raw, download=False))
             formats = info.get("formats") or []
@@ -487,10 +486,10 @@ def load_advanced_leech_handlers():
                 label = f"{h}p" if h else "Best available"
                 fmt = f"bestvideo[height<={h}]+bestaudio/best[height<={h}]" if h else "best"
                 rows.append([InlineKeyboardButton(label, callback_data=f"adv_quality_{token}_{h}")])
-            await message.reply_text(f"◈ <b>Choose video quality</b>\n└ <code>{info.get('title','M3U8 stream')[:100]}</code>",
+            await message.reply_text(notice("Choose Video Quality", f"<code>{info.get('title','M3U8 stream')[:100]}</code>"),
                                      reply_markup=InlineKeyboardMarkup(rows))
         except Exception as exc:
-            await message.reply_text(f"Could not read stream formats: <code>{str(exc)[:500]}</code>")
+            await message.reply_text(notice("ZxZone System Notice", f"Could not read stream formats : <code>{str(exc)[:500]}</code>"))
 
     @bot.on_callback_query(filters.regex(r"^adv_quality_"))
     async def quality_callback(_, query):
@@ -505,7 +504,7 @@ def load_advanced_leech_handlers():
         quality = f"bestvideo[height<={height}]+bestaudio/best[height<={height}]" if height else "best"
         await query.answer(f"Starting {height or 'best'} quality")
         try:
-            await query.message.edit_text(f"Quality selected: {height or 'Best available'}\nStarting task...")
+            await query.message.edit_text(notice("Quality Selected", f"{height or 'Best available'} ✓ Starting task ..."))
         except Exception:
             pass
         asyncio.create_task(_start_task(source_message, "yt-dlp", url, quality, custom))
@@ -513,9 +512,9 @@ def load_advanced_leech_handlers():
     @bot.on_message(filters.command([f"qbleech{suffix}", "ql"]))
     async def qb_command(_, message):
         if not is_authorized(message):
-            return await message.reply_text("Unauthorized user/chat.")
+            return await message.reply_text(notice("ZxZone Access Denied", "Unauthorized user or chat"))
         if ZxConfig.DISABLE_LEECH or ZxConfig.DISABLE_TORRENTS:
-            return await message.reply_text("Torrent leech is disabled by owner.")
+            return await message.reply_text(notice("ZxZone System Notice", "Torrent leech is disabled by the owner"))
         args = message.text.split(maxsplit=1)
         if len(args) < 2 and message.reply_to_message:
             replied = message.reply_to_message.text or message.reply_to_message.caption or ""
@@ -523,7 +522,7 @@ def load_advanced_leech_handlers():
             if found:
                 args = [message.text, found.group(0).rstrip(")]>.,")]
         if len(args) < 2:
-            return await message.reply_text(f"Usage: <code>/qbleech{suffix} MAGNET_LINK_OR_TORRENT_URL [-n filename]</code>")
+            return await message.reply_text(notice("ZxZone System Notice", f"Usage : <code>/qbleech{suffix} MAGNET_LINK_OR_TORRENT_URL [-n filename]</code>"))
         raw = args[1].strip()
         custom = None
         match = re.search(r"\s+-n\s+(.+)$", raw)
@@ -531,5 +530,5 @@ def load_advanced_leech_handlers():
             custom = match.group(1).strip()
             raw = raw[:match.start()].strip()
         if not (raw.startswith("magnet:?") or raw.startswith("http://") or raw.startswith("https://")):
-            return await message.reply_text("Provide a valid magnet link or torrent URL.")
+            return await message.reply_text(notice("ZxZone System Notice", "Provide a valid magnet link or torrent URL"))
         asyncio.create_task(_start_task(message, "qBittorrent", raw, custom_name=custom))

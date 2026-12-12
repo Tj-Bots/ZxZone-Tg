@@ -20,6 +20,7 @@ from bot.modules.user_settings import THUMB_DIR
 from bot.helper.status_ui import build_status_text
 from bot.helper.upload_utils import make_upload_reply_anchor, send_task_completed, safe_name, send_with_optional_reply
 from bot.helper.qbt_manager import QBT
+from bot.helper.ui import panel, notice, title, header, tree, SEP
 
 ACTIVE_TASKS = {}
 
@@ -117,12 +118,12 @@ async def _cancel_shared_task(gid, reply_target=None):
             pass
 
     confirmation = (
-        "◈ <b>ZxZone Task Cancelled</b>\n"
-        "────────────────────────\n"
-        f"┌ Name   : <code>{file_name}</code>\n"
-        f"├ GID    : <code>{gid}</code>\n"
-        "├ Stage  : Removed from Status\n"
-        f"└ User   : {user_mention}"
+        panel("ZxZone Task Cancelled", [
+("Name", f"<code>{file_name}</code>"),
+("GID", f"<code>{gid}</code>"),
+("Stage", "Removed from Status"),
+("User", user_mention),
+])
     )
     target = reply_target or source
     if target:
@@ -164,26 +165,22 @@ def load_leech_handlers():
                 pass
         else:
             await message.reply_text(
-                "◈ <b>ZxZone System Notice</b>\n"
-                "────────────────────────\n"
-                f"└ Task <code>{gid}</code> is already finished or stopped."
+                notice("ZxZone System Notice", f"Task <code>{gid}</code> is already finished or stopped")
             )
 
     @bot.on_message(filters.command([f"leech{suffix}", "l"]))
     async def leech_cmd(_, message):
         if not is_authorized(message):
             return await message.reply_text(
-                "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗔𝗰𝗰𝗲𝘀𝘀 𝗗𝗲𝗻𝗶𝗲𝗱</b>\n"
-                "────────────────────────\n"
-                "┌ Status : Unauthorized User / Chat\n"
-                "└ Action : Contact owner for access"
+                panel("ZxZone Access Denied", [
+                    ("Status", "Unauthorized user or chat"),
+                    ("Action", "Contact the owner for access"),
+                ])
             )
 
         if ZxConfig.DISABLE_LEECH:
             return await message.reply_text(
-                "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗦𝘆𝘀𝘁𝗲𝗺 𝗡𝗼𝘁𝗶𝗰𝗲</b>\n"
-                "────────────────────────\n"
-                "└ Leech feature is currently disabled by Owner."
+                notice("ZxZone System Notice", "Leech feature is currently disabled by the owner")
             )
 
         uid = message.from_user.id if message.from_user else 0
@@ -206,11 +203,11 @@ def load_leech_handlers():
                 raw_text = [message.text, "telegram-file"]
         if len(raw_text) < 2:
             return await message.reply_text(
-                "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗦𝘆𝘀𝘁𝗲𝗺 𝗡𝗼𝘁𝗶𝗰𝗲</b>\n"
-                "────────────────────────\n"
-                "┌ Status : Invalid Request\n"
-                f"├ Usage  : <code>/leech{suffix} https://link.com</code>\n"
-                f"└ Rename : <code>/leech{suffix} https://link.com -n NewName.mp4</code>"
+                panel("ZxZone System Notice", [
+                    ("Status", "Invalid request"),
+                    ("Usage", f"<code>/leech{suffix} https://link.com</code>"),
+                    ("Rename", f"<code>/leech{suffix} https://link.com -n NewName.mp4</code>"),
+                ])
             )
 
         cmd_body = raw_text[1].strip()
@@ -224,9 +221,7 @@ def load_leech_handlers():
 
         if not telegram_source and not url.startswith(("http://", "https://")):
             return await message.reply_text(
-                "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗦𝘆𝘀𝘁𝗲𝗺 𝗡𝗼𝘁𝗶𝗰𝗲</b>\n"
-                "────────────────────────\n"
-                "└ Invalid HTTP/HTTPS URL provided."
+                notice("ZxZone System Notice", "Invalid HTTP/HTTPS URL provided")
             )
 
         gid = f"zx{uuid.uuid4().hex[:6]}"
@@ -481,12 +476,12 @@ def load_leech_handlers():
                 pass
             if not ACTIVE_TASKS.get(gid, {}).get("cancel_notified"):
                 cancel_text = (
-                    "◈ <b>ZxZone Task Cancelled</b>\n"
-                    "────────────────────────\n"
-                    f"┌ Name   : <code>{file_name}</code>\n"
-                    f"├ GID    : <code>{gid}</code>\n"
-                    "├ Stage  : Removed from Status\n"
-                    f"└ User   : {user_mention}"
+                    panel("ZxZone Task Cancelled", [
+("Name", f"<code>{file_name}</code>"),
+("GID", f"<code>{gid}</code>"),
+("Stage", "Removed from Status"),
+("User", user_mention),
+])
                 )
                 try:
                     await message.reply_text(cancel_text)
@@ -501,24 +496,22 @@ def load_leech_handlers():
                     pass
                 if not ACTIVE_TASKS.get(gid, {}).get("cancel_notified"):
                     cancel_text = (
-                        "◈ <b>ZxZone Task Cancelled</b>\n"
-                        "────────────────────────\n"
-                        f"┌ Name   : <code>{file_name}</code>\n"
-                        f"├ GID    : <code>{gid}</code>\n"
-                        "├ Stage  : Removed from Status\n"
-                        f"└ User   : {user_mention}"
+                        panel("ZxZone Task Cancelled", [
+("Name", f"<code>{file_name}</code>"),
+("GID", f"<code>{gid}</code>"),
+("Stage", "Removed from Status"),
+("User", user_mention),
+])
                     )
                     await message.reply_text(cancel_text)
             else:
                 LOGGER.error(f"Leech Error: {err_str}")
-                fail_text = (
-                    "◈ <b>𝗭𝘅𝗭𝗼𝗻𝗲 𝗧𝗮𝘀𝗸 𝗙𝗮𝗶𝗹𝗲𝗱</b>\n"
-                    "────────────────────────\n"
-                    f"┌ Name   : <code>{file_name}</code>\n"
-                    "├ Stage  : Processing / Transfer\n"
-                    f"├ Reason : <code>{err_str}</code>\n"
-                    f"└ User   : {user_mention}"
-                )
+                fail_text = panel("ZxZone Task Failed", [
+                    ("Name", f"<code>{file_name}</code>"),
+                    ("Stage", "Processing / Transfer"),
+                    ("Reason", f"<code>{err_str}</code>"),
+                    ("User", user_mention),
+                ])
                 await status_msg.edit_text(fail_text)
 
         finally:

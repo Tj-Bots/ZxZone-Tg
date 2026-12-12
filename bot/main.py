@@ -42,19 +42,19 @@ async def clear_stale_menu_commands():
 async def register_menu_commands():
     suffix = ZxConfig.CMD_SUFFIX
     commands = [
-        BotCommand(f"start{suffix}", "Start ZxZone Engine"),
-        BotCommand(f"help{suffix}", "Show available commands"),
-        BotCommand(f"ping{suffix}", "Check server latency"),
-        BotCommand(f"leech{suffix}", "Leech direct link to Telegram"),
-        BotCommand(f"ytdlleech{suffix}", "Leech M3U8/video via yt-dlp"),
-        BotCommand(f"qbleech{suffix}", "Leech torrent/magnet via qBittorrent"),
-        BotCommand(f"usetting{suffix}", "User preferences & thumbnail"),
-        BotCommand(f"bsetting{suffix}", "Owner live bot settings"),
-        BotCommand(f"auth{suffix}", "Authorize user or group"),
-        BotCommand(f"unauth{suffix}", "Unauthorize user or group"),
-        BotCommand(f"addadmin{suffix}", "Promote user to admin"),
-        BotCommand(f"rmadmin{suffix}", "Demote admin user"),
-        BotCommand(f"log{suffix}", "Get system log file"),
+        BotCommand(f"start{suffix}", "㊂ Start the engine"),
+        BotCommand(f"help{suffix}", "㊂ Show all commands"),
+        BotCommand(f"ping{suffix}", "㊂ Check server latency"),
+        BotCommand(f"leech{suffix}", "➲ Leech a direct link"),
+        BotCommand(f"ytdlleech{suffix}", "➲ Leech video via yt-dlp"),
+        BotCommand(f"qbleech{suffix}", "➲ Leech torrent or magnet"),
+        BotCommand(f"usetting{suffix}", "⌬ Your preferences and thumbnail"),
+        BotCommand(f"bsetting{suffix}", "⌬ Owner bot settings"),
+        BotCommand(f"auth{suffix}", "⌬ Authorize a user or group"),
+        BotCommand(f"unauth{suffix}", "⌬ Remove user or group access"),
+        BotCommand(f"addadmin{suffix}", "⌬ Promote a user to admin"),
+        BotCommand(f"rmadmin{suffix}", "⌬ Demote an admin"),
+        BotCommand(f"log{suffix}", "⌬ Get the system log file"),
     ]
     await clear_stale_menu_commands()
     await ZxClient.bot.set_bot_commands(commands)
