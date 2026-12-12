@@ -1,12 +1,12 @@
 <div align="center">
 
 ```text
-╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
-┃                                    ┃
-┃        ㊂  Z x Z o n e              ┃
-┃        Telegram Cloud Engine       ┃
-┃                                    ┃
-╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+          ㊂  Z x Z o n e
+       Telegram Cloud Engine
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ```
 
 # ㊂ ZxZone
@@ -27,7 +27,7 @@
 
 <br>
 
-**[Features](#-features) · [Commands](#-commands) · [Configuration](#-configuration) · [Deployment](#-deployment) · [Troubleshooting](#-logs--troubleshooting)**
+**[Features](#-features) | [Commands](#-commands) | [Configuration](#-configuration) | [Deployment](#-deployment) | [Troubleshooting](#-logs--troubleshooting)**
 
 </div>
 
@@ -38,7 +38,9 @@
 - [Overview](#-overview)
 - [Features](#-features)
 - [Commands](#-commands)
+- [Status Message](#-status-message)
 - [Settings Panels](#-settings-panels)
+- [Restart Notice](#-restart-notice)
 - [Access Management](#-access-management)
 - [Configuration](#-configuration)
 - [Run Locally](#-run-locally)
@@ -73,9 +75,9 @@ The available features depend on the configuration and enabled components of the
 | Area | Description |
 |---|---|
 | Telegram Interface | Start screen, command menu and interactive controls |
-| Task Management | Task status interface and cancellation entry points |
-| User Preferences | Individual preference panel |
-| Owner Controls | Restricted owner panel for runtime configuration |
+| Task Management | Status message with pages, confirmed cancellation |
+| User Preferences | Individual settings panel |
+| Owner Controls | Owner panel for every config variable, private files and import/export |
 | Access Management | User and group authorization, admin management |
 | Cloud Configuration | Cloud folder and index-related configuration |
 | Media Utilities | Integrated media and file utility dependencies |
@@ -88,32 +90,79 @@ The command suffix is configurable through `CMD_SUFFIX`. If a suffix is configur
 
 | Command | Purpose | Access |
 |---|---|---|
-| `/start` | Open the bot start screen | Available users |
-| `/help` | Display the command guide | Available users |
+| `/start` | Quick guide with Help and Close buttons | Available users |
+| `/help` | Full command list by category | Available users |
+| `/status` | Running tasks and bot stats (alias `/st`) | Authorized users |
 | `/ping` | Check response latency and uptime | Available users |
-| `/leech` | Open the direct-transfer command handler | According to bot authorization |
-| `/ytdlleech` | Open the supported media-link handler | According to bot authorization and feature settings |
-| `/qbleech` | Open the advanced transfer handler | According to bot authorization and feature settings |
-| `/usetting` | Open personal preferences | Authorized users |
-| `/bsetting` | Open the owner control panel | Owner only |
+| `/leech` | Leech a direct link or a replied file (alias `/l`) | According to bot authorization |
+| `/ytdlleech` | Leech a video stream with yt-dlp (alias `/yl`) | According to bot authorization and feature settings |
+| `/qbleech` | Leech a magnet or torrent link (alias `/ql`) | According to bot authorization and feature settings |
+| `/usetting` | Personal settings panel (alias `/us`) | Authorized users |
+| `/bsetting` | Bot settings panel (alias `/bs`) | Owner only |
 | `/auth` | Authorize a user or chat | Owner only |
 | `/unauth` | Remove a user or chat authorization | Owner only |
 | `/addadmin` | Grant admin status to a user | Owner only |
 | `/rmadmin` | Remove admin status from a user | Owner only |
 | `/log` | Retrieve the runtime log when available | Owner only |
-| `/cancel_TASKID` | Address a task cancellation request | Task and user permission checks apply |
+| `/restart` | Restart the bot | Owner only |
+| `/c_TASKID` | Cancel a task after a confirmation (`/cancel_TASKID` also works) | Task owner and admins |
 
 > **Note:** The exact behavior of feature commands is controlled by the running configuration. Use the bot's `/help` response for the command menu currently registered by that instance.
 
+## ⌬ Status Message
+
+`/status` shows every running task and the bot stats. The command message is deleted once the status message is sent. With no running task it shows only the Bot Stats block and removes it after 3 seconds. With more tasks than `STATUS_PAGE_LIMIT`, the buttons turn into page controls.
+
+```text
+Tj Bots | Leech Group | Updates
+
+╭ Name: Big.Movie.2160p.mkv
+┠ [●●●●●○○○○○○○] 42.5%
+┠ Status: Downloading
+┠ Processed: 1.70 GB of 4.00 GB
+┠ Speed: 12.40 MB/s
+┠ ETA: 3m 4s | Elapsed: 2m 10s
+┠ Engine: Direct
+┠ Mode: #Leech | #Direct
+┠ User: @username
+╰ Cancel: /c_zx1a2b3c
+
+⌬ Bot Stats
+╭ Active Tasks: 1
+┠ Ram: 21% | Cpu: 8%
+┠ Uptime: 3h 12m 5s
+┠ Free: 48.20 GB
+╰ DL: 12.60 MB/s | Ul: 0.00 B/s
+```
+
+The first line is the configurable `STATUS_HEADER` (HTML). Set `STATUS_QUOTE=true` to wrap each task in a blockquote, and `DELETE_LINKS=true` to stop the status word from linking to the command message. Torrent tasks also show a Seeders and Leechers line. Buttons are colored through Telegram's button styles: the page and refresh buttons are blue.
+
 ## ⌬ Settings Panels
+
+Both panels use the same layout: a list of categories as buttons, then a page for each setting with its current value, its default and a one-line description. Every page has Back and Close buttons. Close removes the panel and the command that opened it.
 
 ### User Settings: `/usetting`
 
-Opens the personal settings interface for the current Telegram user. Changes are stored per user where supported. The panel provides its own interactive controls and prompts; this README keeps the panel details inside the bot rather than duplicating every option here.
+Categories: Leech Settings (prefix, suffix, upload as media, equal splits, split size, destination, thumbnail), Mirror Settings (prefix, suffix, Gofile token, Drive ID) and Files (`Cookies.txt`, `Token.pickle`). A setting page offers Edit Value (green), Reset (red, when changed), and True or False for on and off settings. While you edit, the Stop Edit button (red) cancels.
 
 ### Owner Settings: `/bsetting`
 
-Opens the owner-only control panel. It provides runtime feature controls and editable configuration values. Access is restricted to the configured owner. The panel itself displays the available controls and current values.
+Categories: Config Variables, User Session, Private Files, Aria2c Settings, Shortener Settings and Import/Export Settings.
+
+| Category | What it does |
+|---|---|
+| Config Variables | Every variable in `config_sample.py`, 10 per page and sorted by name. Edit, reset to the built-in default, or switch booleans. Secret values show only as Set or Not Set, and your message with the new value is deleted. |
+| User Session | Shows the user session state and edits `SESSION_STRING` and `USER_TRANSMISSION`. |
+| Private Files | Upload or remove `Cookies.txt` (used by yt-dlp for users without their own), `Token.pickle` and `rclone.conf`. |
+| Aria2c Settings | Stores `ARIA2_OPTIONS`. The current direct engine does not use it yet. |
+| Shortener Settings | Edits the shortener domain, API key and verification variables. |
+| Import/Export Settings | Exports non-secret variables to a JSON file and imports such a file. |
+
+A value saved here is stored in MongoDB (when `MONGO_URI` is set) and overrides `config.py` and the environment. Some variables, such as credentials and `CMD_SUFFIX`, need a restart to take effect; the description of each variable says so. Variables marked "Not used by this build yet" are saved but no code reads them.
+
+## ⌬ Restart Notice
+
+After a restart the bot sends `Bot Restarted!` to the owner (and to `BOT_LOG_CHANNEL` when set) with the date, time, time zone (`TIMEZONE`) and version. Tasks that were still running when the bot stopped are listed under it. After `/restart`, the notice replaces the restart message.
 
 ## ⌬ Access Management
 
@@ -268,8 +317,9 @@ Compose does not run `update.py`, so the code changes only when you pull and reb
 | `data/logs/` | `zxzone.log` |
 | `data/thumbnails/` | Custom user thumbnails |
 | `data/user_files/` | Uploaded `Cookies.txt` and `Token.pickle` files |
+| `data/private_files/` | Files uploaded by the owner in `/bsetting` |
 
-Back up `.env` and `data/` privately. Tasks do not resume after a restart, and an interrupted task can leave files behind. To clear them:
+Back up `.env` and `data/` privately. Tasks do not resume after a restart (the restart notice lists them), and an interrupted task can leave files behind. To clear them:
 
 ```bash
 docker compose stop
@@ -366,22 +416,23 @@ This form has no persistent volumes. Write values in `.env` without quotes when 
 
 ```text
 ZxZone-Tg/
-├── bot/
-│   ├── core/          # config, database, client
-│   ├── helper/        # utilities, status and message builders
-│   └── modules/       # command handlers
-├── colab/
-│   └── ZxZone.ipynb   # one-click Colab notebook
-├── config_sample.py
-├── .env.example
-├── .dockerignore
-├── docker-compose.yml
-├── requirements.txt
-├── Dockerfile
-├── start.sh
-├── Procfile
-├── heroku.yml
-└── update.py
+|-- bot/
+|   |-- core/          # config, database, client
+|   |-- helper/        # status, message and button builders, utilities
+|   `-- modules/       # command handlers
+|-- colab/
+|   `-- ZxZone.ipynb   # one-click Colab notebook
+|-- tests/             # offline render and handler checks
+|-- config_sample.py
+|-- .env.example
+|-- .dockerignore
+|-- docker-compose.yml
+|-- requirements.txt
+|-- Dockerfile
+|-- start.sh
+|-- Procfile
+|-- heroku.yml
+`-- update.py
 ```
 
 ## ⌬ Logs & Troubleshooting
@@ -421,6 +472,6 @@ Fork maintained by [Tj-Bots](https://github.com/Tj-Bots/ZxZone-Tg)
 
 <div align="center">
 
-*Built with focus, continuous development and attention to detail.*
+Built with focus, continuous development and attention to detail.
 
 </div>

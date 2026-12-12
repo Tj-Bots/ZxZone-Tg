@@ -30,3 +30,6 @@ venv/
 
 # Colab notebook
 colab/
+private_files/
+active_tasks.json
+.restartmsg

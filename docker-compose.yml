@@ -17,6 +17,7 @@ services:
       - ./data/logs:/app/logs
       - ./data/thumbnails:/app/thumbnails
       - ./data/user_files:/app/user_files
+      - ./data/private_files:/app/private_files
     logging:
       driver: json-file
       options:
