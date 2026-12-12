@@ -14,6 +14,7 @@ from bot import LOGGER
 from bot.core.config_manager import ZxConfig
 from bot.core.db_manager import DbManager
 from bot.core.zx_client import ZxClient
+from bot.helper.restart import send_restart_notice
 from bot.modules.basic import load_basic_handlers
 from bot.modules.direct_leech import load_leech_handlers
 from bot.modules.advanced_leech import load_advanced_leech_handlers
@@ -42,19 +43,21 @@ async def clear_stale_menu_commands():
 async def register_menu_commands():
     suffix = ZxConfig.CMD_SUFFIX
     commands = [
-        BotCommand(f"start{suffix}", "㊂ Start the engine"),
-        BotCommand(f"help{suffix}", "㊂ Show all commands"),
-        BotCommand(f"ping{suffix}", "㊂ Check server latency"),
-        BotCommand(f"leech{suffix}", "➲ Leech a direct link"),
-        BotCommand(f"ytdlleech{suffix}", "➲ Leech video via yt-dlp"),
-        BotCommand(f"qbleech{suffix}", "➲ Leech torrent or magnet"),
-        BotCommand(f"usetting{suffix}", "⌬ Your preferences and thumbnail"),
-        BotCommand(f"bsetting{suffix}", "⌬ Owner bot settings"),
-        BotCommand(f"auth{suffix}", "⌬ Authorize a user or group"),
-        BotCommand(f"unauth{suffix}", "⌬ Remove user or group access"),
-        BotCommand(f"addadmin{suffix}", "⌬ Promote a user to admin"),
-        BotCommand(f"rmadmin{suffix}", "⌬ Demote an admin"),
-        BotCommand(f"log{suffix}", "⌬ Get the system log file"),
+        BotCommand(f"start{suffix}", "Start the bot"),
+        BotCommand(f"help{suffix}", "Show all commands"),
+        BotCommand(f"status{suffix}", "Show running tasks"),
+        BotCommand(f"ping{suffix}", "Check the bot latency"),
+        BotCommand(f"leech{suffix}", "Leech a direct link"),
+        BotCommand(f"ytdlleech{suffix}", "Leech a video with yt-dlp"),
+        BotCommand(f"qbleech{suffix}", "Leech a torrent or magnet"),
+        BotCommand(f"usetting{suffix}", "Open your settings"),
+        BotCommand(f"bsetting{suffix}", "Open the bot settings"),
+        BotCommand(f"auth{suffix}", "Authorize a user or chat"),
+        BotCommand(f"unauth{suffix}", "Remove an authorization"),
+        BotCommand(f"addadmin{suffix}", "Promote a user to admin"),
+        BotCommand(f"rmadmin{suffix}", "Demote an admin"),
+        BotCommand(f"log{suffix}", "Get the log file"),
+        BotCommand(f"restart{suffix}", "Restart the bot"),
     ]
     await clear_stale_menu_commands()
     await ZxClient.bot.set_bot_commands(commands)
@@ -73,6 +76,7 @@ async def main():
     load_bsetting_handlers()
 
     await register_menu_commands()
+    await send_restart_notice(ZxClient.bot)
     LOGGER.info("ZxZone Engine is fully operational!")
     await asyncio.Event().wait()
 

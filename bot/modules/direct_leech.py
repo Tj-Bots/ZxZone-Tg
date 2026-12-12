@@ -14,15 +14,18 @@ from bot.core.config_manager import ZxConfig
 from bot.core.db_manager import DbManager
 from bot.core.zx_client import ZxClient
 from bot.helper.utils import format_size, format_time, get_progress_bar
-from bot.helper.security import is_authorized, check_storage_and_limit
+from bot.helper.security import is_authorized, is_admin, check_storage_and_limit
 from bot.helper.media_utils import is_video, is_audio, get_media_info, take_thumbnail, split_file, split_video_media
 from bot.modules.user_settings import THUMB_DIR
-from bot.helper.status_ui import build_status_text
+from bot.helper.status_ui import build_status_text, render_task_text, find_task, user_label, task_owner_id
 from bot.helper.upload_utils import make_upload_reply_anchor, send_task_completed, safe_name, send_with_optional_reply
 from bot.helper.qbt_manager import QBT
-from bot.helper.ui import panel, notice, title, header, tree, SEP
+from bot.helper.fmt import panel, notice, denied, esc
+from bot.helper.buttons import btn, markup
+from bot.helper.restart import TaskDict
+from bot.helper.task_msgs import cancelled_text, failed_text
 
-ACTIVE_TASKS = {}
+ACTIVE_TASKS = TaskDict()
 
 async def _auto_refresh_status(gid: str, status_msg):
     """Refresh the visible status every 10 seconds, even between progress hooks."""
@@ -31,12 +34,10 @@ async def _auto_refresh_status(gid: str, status_msg):
         task = ACTIVE_TASKS.get(gid)
         if not task or task.get("cancelled"):
             return
-        text = task.get("last_text")
-        if text:
-            try:
-                await status_msg.edit_text(text, reply_markup=get_status_buttons(gid))
-            except Exception:
-                pass
+        try:
+            await status_msg.edit_text(render_task_text(task), reply_markup=get_status_buttons(gid))
+        except Exception:
+            pass
 
 
 def sanitize_filename(name: str, fallback: str) -> str:
@@ -63,7 +64,7 @@ def get_status_buttons(gid: str) -> InlineKeyboardMarkup:
     return status_keyboard(gid)
 
 
-async def _cancel_shared_task(gid, reply_target=None):
+async def _cancel_shared_task(gid, reply_target=None, edit_message=None):
     """Cancel a task registered by either direct_leech or advanced_leech."""
     task = ACTIVE_TASKS.get(gid)
     owner = "direct"
@@ -117,14 +118,13 @@ async def _cancel_shared_task(gid, reply_target=None):
         except Exception:
             pass
 
-    confirmation = (
-        panel("ZxZone Task Cancelled", [
-("Name", f"<code>{file_name}</code>"),
-("GID", f"<code>{gid}</code>"),
-("Stage", "Removed from Status"),
-("User", user_mention),
-])
-    )
+    confirmation = cancelled_text(file_name, gid, user_mention)
+    if edit_message:
+        try:
+            await edit_message.edit_text(confirmation)
+            return True
+        except Exception:
+            pass
     target = reply_target or source
     if target:
         try:
@@ -141,46 +141,68 @@ def load_leech_handlers():
     @bot.on_callback_query(filters.regex(r"^zx_refresh_"))
     async def refresh_callback(_, query):
         gid = query.data.replace("zx_refresh_", "", 1)
-        task = ACTIVE_TASKS.get(gid)
-        if task is None:
-            from bot.modules import advanced_leech
-            task = advanced_leech.TASKS.get(gid)
+        task = find_task(gid)
         if not task:
-            return await query.answer("Task already finished or cancelled!", show_alert=True)
-        latest_text = task.get("last_text") or task.get("text")
-        if latest_text:
-            try:
-                await query.message.edit_text(latest_text, reply_markup=get_status_buttons(gid))
-            except Exception:
-                pass
-        await query.answer("Status refreshed!")
+            return await query.answer("Task already finished or cancelled.", show_alert=True)
+        try:
+            await query.message.edit_text(render_task_text(task), reply_markup=get_status_buttons(gid))
+        except Exception:
+            pass
+        await query.answer("Refreshed")
 
-    @bot.on_message(filters.regex(r"^/cancel_([a-zA-Z0-9]+)"))
+    def _can_cancel(user_id, task):
+        return user_id == task_owner_id(task) or is_admin(user_id)
+
+    @bot.on_message(filters.regex(rf"^/c(?:ancel)?{re.escape(suffix)}_([a-zA-Z0-9]+)"))
     async def cancel_gid_cmd(_, message):
         gid = message.matches[0].group(1)
-        if await _cancel_shared_task(gid):
+        task = find_task(gid)
+        if not task:
+            return await message.reply_text(notice(f"Task <code>{esc(gid)}</code> is already finished or stopped."))
+        if not message.from_user or not _can_cancel(message.from_user.id, task):
+            return await message.reply_text(denied("Only the task owner or an admin can cancel it."))
+        await message.reply_text(
+            panel("Cancel this task?", [
+                ("Name", f"<code>{esc(task.get('file_name') or 'Task')}</code>"),
+                ("GID", f"<code>{esc(gid)}</code>"),
+            ]),
+            reply_to_message_id=message.id,
+            reply_markup=markup([[
+                btn("✓ Yes, Cancel", f"zx_cyes_{gid}", "danger"),
+                btn("✘ No", f"zx_cno_{gid}", "primary"),
+            ]]),
+        )
+
+    @bot.on_callback_query(filters.regex(r"^zx_c(yes|no)_"))
+    async def cancel_confirm_callback(_, query):
+        _, kind, gid = query.data.split("_", 2)
+        task = find_task(gid)
+        if task and not _can_cancel(query.from_user.id, task):
+            return await query.answer("Only the task owner or an admin can do this.", show_alert=True)
+        command_message = query.message.reply_to_message
+        if kind == "no" or not task:
+            await query.answer("Task kept." if kind == "no" else "Task already finished.")
             try:
-                await message.delete()
+                await query.message.delete()
             except Exception:
                 pass
         else:
-            await message.reply_text(
-                notice("ZxZone System Notice", f"Task <code>{gid}</code> is already finished or stopped")
-            )
+            await _cancel_shared_task(gid, edit_message=query.message)
+            await query.answer("Task cancelled.")
+        if command_message:
+            try:
+                await command_message.delete()
+            except Exception:
+                pass
 
     @bot.on_message(filters.command([f"leech{suffix}", "l"]))
     async def leech_cmd(_, message):
         if not is_authorized(message):
-            return await message.reply_text(
-                panel("ZxZone Access Denied", [
-                    ("Status", "Unauthorized user or chat"),
-                    ("Action", "Contact the owner for access"),
-                ])
-            )
+            return await message.reply_text(denied("You are not authorized to leech here."))
 
         if ZxConfig.DISABLE_LEECH:
             return await message.reply_text(
-                notice("ZxZone System Notice", "Leech feature is currently disabled by the owner")
+                notice("Leech is disabled by the owner.", "Leech Disabled", "fail")
             )
 
         uid = message.from_user.id if message.from_user else 0
@@ -202,13 +224,10 @@ def load_leech_handlers():
                 file_name = sanitize_filename(suggested, f"zx_file_{message.id}")
                 raw_text = [message.text, "telegram-file"]
         if len(raw_text) < 2:
-            return await message.reply_text(
-                panel("ZxZone System Notice", [
-                    ("Status", "Invalid request"),
+            return await message.reply_text(panel("Invalid Request", [
                     ("Usage", f"<code>/leech{suffix} https://link.com</code>"),
                     ("Rename", f"<code>/leech{suffix} https://link.com -n NewName.mp4</code>"),
-                ])
-            )
+                ], "fail"))
 
         cmd_body = raw_text[1].strip()
         custom_name = None
@@ -221,7 +240,7 @@ def load_leech_handlers():
 
         if not telegram_source and not url.startswith(("http://", "https://")):
             return await message.reply_text(
-                notice("ZxZone System Notice", "Invalid HTTP/HTTPS URL provided")
+                notice("Send a valid HTTP or HTTPS link.", "Invalid Link", "fail")
             )
 
         gid = f"zx{uuid.uuid4().hex[:6]}"
@@ -237,12 +256,13 @@ def load_leech_handlers():
         ACTIVE_TASKS[gid] = {
             "gid": gid, "cancelled": False, "last_text": "", "runner": asyncio.current_task(),
             "file_name": file_name, "user_mention": user_mention, "engine_name": "Direct",
+            "mode_engine": "Direct", "started_at": time.time(), "user_label": user_label(message.from_user),
             "stage": "Initializing", "status_msg": None, "source_message": message,
             "pct": 0, "done_size": "0 B", "total_size": "0 B", "speed": "0 B", "eta": "00s",
         }
         init_text = build_status_text(
             file_name=file_name, pct=0, stage_status="Initializing",
-            done_size="0 B", total_size="0 B", speed="0 B", eta="00s",
+            done_size="0 B", total_size="0 B", speed="0 B", eta="0s",
             engine_name="Direct", user_mention=user_mention, gid=gid,
         )
         ACTIVE_TASKS[gid]["last_text"] = init_text
@@ -301,11 +321,6 @@ def load_leech_handlers():
                                     speed = downloaded / elapsed if elapsed > 0 else 0
                                     pct = (downloaded / total_size * 100) if total_size > 0 else 0
                                     eta = ((total_size - downloaded) / speed) if (total_size > 0 and speed > 0) else 0
-                                    bar = get_progress_bar(pct)
-
-                                    cpu = psutil.cpu_percent()
-                                    ram = psutil.virtual_memory().percent
-                                    free_disk = format_size(shutil.disk_usage(".").free)
 
                                     status_text = build_status_text(
                                         file_name=file_name, pct=pct, stage_status="Downloading",
@@ -466,7 +481,7 @@ def load_leech_handlers():
             await status_msg.delete()
             await send_task_completed(
                 message, file_name=file_name, total_size=uploaded_size,
-                mode="Leech (Telegram)", started=start_time, user_mention=user_mention,
+                mode="Direct", started=start_time, user_mention=user_mention,
             )
 
         except asyncio.CancelledError:
@@ -475,14 +490,7 @@ def load_leech_handlers():
             except Exception:
                 pass
             if not ACTIVE_TASKS.get(gid, {}).get("cancel_notified"):
-                cancel_text = (
-                    panel("ZxZone Task Cancelled", [
-("Name", f"<code>{file_name}</code>"),
-("GID", f"<code>{gid}</code>"),
-("Stage", "Removed from Status"),
-("User", user_mention),
-])
-                )
+                cancel_text = cancelled_text(file_name, gid, user_mention)
                 try:
                     await message.reply_text(cancel_text)
                 except Exception:
@@ -495,23 +503,11 @@ def load_leech_handlers():
                 except Exception:
                     pass
                 if not ACTIVE_TASKS.get(gid, {}).get("cancel_notified"):
-                    cancel_text = (
-                        panel("ZxZone Task Cancelled", [
-("Name", f"<code>{file_name}</code>"),
-("GID", f"<code>{gid}</code>"),
-("Stage", "Removed from Status"),
-("User", user_mention),
-])
-                    )
+                    cancel_text = cancelled_text(file_name, gid, user_mention)
                     await message.reply_text(cancel_text)
             else:
                 LOGGER.error(f"Leech Error: {err_str}")
-                fail_text = panel("ZxZone Task Failed", [
-                    ("Name", f"<code>{file_name}</code>"),
-                    ("Stage", "Processing / Transfer"),
-                    ("Reason", f"<code>{err_str}</code>"),
-                    ("User", user_mention),
-                ])
+                fail_text = failed_text(file_name, ACTIVE_TASKS.get(gid, {}).get("stage"), err_str, user_mention)
                 await status_msg.edit_text(fail_text)
 
         finally:
