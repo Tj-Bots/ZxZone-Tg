@@ -1,81 +1,88 @@
 <div align="center">
 
-# ⚡ ZxZone
+```text
+╭━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╮
+┃                                    ┃
+┃        ㊂  Z x Z o n e              ┃
+┃        Telegram Cloud Engine       ┃
+┃                                    ┃
+╰━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╯
+```
 
-### Telegram Cloud Engine
+# ㊂ ZxZone
 
-**A configurable Telegram bot with task controls, cloud integration, media utilities, and owner-managed settings.**
+**A configurable Telegram bot with task controls, cloud integration, media utilities and owner-managed settings.**
 
 <br>
 
+[![Stars](https://img.shields.io/github/stars/Tj-Bots/ZxZone-Tg?style=for-the-badge&logo=github&label=Stars)](https://github.com/Tj-Bots/ZxZone-Tg/stargazers)
+[![Forks](https://img.shields.io/github/forks/Tj-Bots/ZxZone-Tg?style=for-the-badge&logo=github&label=Forks)](https://github.com/Tj-Bots/ZxZone-Tg/network/members)
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![Platform](https://img.shields.io/badge/Platform-Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)
-![Deployment](https://img.shields.io/badge/Deploy-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Colab](https://img.shields.io/badge/Google-Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)
-
-[![GitHub Stars](https://img.shields.io/github/stars/Tj-Bots/ZxZone-Tg?style=for-the-badge&logo=github&label=Stars)](https://github.com/Tj-Bots/ZxZone-Tg/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/Tj-Bots/ZxZone-Tg?style=for-the-badge&logo=github&label=Forks)](https://github.com/Tj-Bots/ZxZone-Tg/network/members)
+![Telegram](https://img.shields.io/badge/Platform-Telegram-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)
+![Docker](https://img.shields.io/badge/Deploy-Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
 <br>
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Tj-Bots/ZxZone-Tg/blob/main/colab/ZxZone.ipynb)
 
-**[Features](#feature-highlights) · [Commands](#commands) · [Configuration](#configuration) · [Deployment](#deployment) · [Troubleshooting](#logs--troubleshooting)**
+<br>
+
+**[Features](#-features) · [Commands](#-commands) · [Configuration](#-configuration) · [Deployment](#-deployment) · [Troubleshooting](#-logs--troubleshooting)**
 
 </div>
 
 ---
 
-## Table of Contents
+## ⌬ Table of Contents
 
-- [Overview](#overview)
-- [Feature Highlights](#feature-highlights)
-- [Commands](#commands)
-- [Settings Panels](#settings-panels)
-- [Access Management](#access-management)
-- [Configuration](#configuration)
-- [Run Locally](#run-locally)
-- [Deployment](#deployment)
-  - [VPS (Docker Compose)](#vps-deployment-docker-compose)
-  - [Google Colab](#google-colab-deployment)
-  - [Heroku](#heroku-deployment)
-  - [Plain Docker](#plain-docker-without-compose)
-- [Project Structure](#project-structure)
-- [Logs & Troubleshooting](#logs--troubleshooting)
-- [Security Notes](#security-notes)
-- [Credits](#credits)
+- [Overview](#-overview)
+- [Features](#-features)
+- [Commands](#-commands)
+- [Settings Panels](#-settings-panels)
+- [Access Management](#-access-management)
+- [Configuration](#-configuration)
+- [Run Locally](#-run-locally)
+- [Deployment](#-deployment)
+  - [VPS (Docker Compose)](#vps-docker-compose)
+  - [Google Colab](#google-colab)
+  - [Heroku](#heroku)
+  - [Plain Docker](#plain-docker)
+- [Project Structure](#-project-structure)
+- [Logs & Troubleshooting](#-logs--troubleshooting)
+- [Security Notes](#-security-notes)
+- [Credits](#-credits)
 
-## Overview
+---
 
-**ZxZone** is a Telegram-based cloud engine designed around a simple control interface, configurable task handling, and owner-managed runtime options.
+## ⌬ Overview
 
-The project brings together:
+**ZxZone** is a Telegram-based cloud engine built around a simple control interface, configurable task handling and owner-managed runtime options.
 
-- Telegram bot interaction and command handling
-- Task status and cancellation controls
-- User-specific preferences
-- Owner-only configuration controls
-- Cloud destination configuration
-- Media and file utility integrations
-- Runtime logging and system monitoring
+➲ Telegram bot interaction and command handling
+➲ Task status and cancellation controls
+➲ User-specific preferences
+➲ Owner-only configuration controls
+➲ Cloud destination configuration
+➲ Media and file utility integrations
+➲ Runtime logging and system monitoring
 
 The available features depend on the configuration and enabled components of the running instance.
 
-## Feature Highlights
+## ⌬ Features
 
 | Area | Description |
 |---|---|
-| Telegram Interface | Start screen, command menu, and interactive controls |
+| Telegram Interface | Start screen, command menu and interactive controls |
 | Task Management | Task status interface and cancellation entry points |
 | User Preferences | Individual preference panel |
 | Owner Controls | Restricted owner panel for runtime configuration |
-| Access Management | User/group authorization and admin management |
+| Access Management | User and group authorization, admin management |
 | Cloud Configuration | Cloud folder and index-related configuration |
 | Media Utilities | Integrated media and file utility dependencies |
 | Logging | Runtime log output and owner-accessible log retrieval |
-| Deployment | Docker and worker-based deployment files included |
+| Deployment | Docker, Colab notebook and worker-based deployment files included |
 
-## Commands
+## ⌬ Commands
 
 The command suffix is configurable through `CMD_SUFFIX`. If a suffix is configured, append it to the command name.
 
@@ -94,32 +101,32 @@ The command suffix is configurable through `CMD_SUFFIX`. If a suffix is configur
 | `/addadmin` | Grant admin status to a user | Owner only |
 | `/rmadmin` | Remove admin status from a user | Owner only |
 | `/log` | Retrieve the runtime log when available | Owner only |
-| `/cancel_TASKID` | Address a task cancellation request | Task/user permission checks apply |
+| `/cancel_TASKID` | Address a task cancellation request | Task and user permission checks apply |
 
 > **Note:** The exact behavior of feature commands is controlled by the running configuration. Use the bot's `/help` response for the command menu currently registered by that instance.
 
-## Settings Panels
+## ⌬ Settings Panels
 
-### User Settings — `/usetting`
+### User Settings: `/usetting`
 
-Opens the personal settings interface for the current Telegram user. Changes are stored per user where supported. The panel provides its own interactive controls and prompts; this README intentionally keeps the panel details inside the bot rather than duplicating every option here.
+Opens the personal settings interface for the current Telegram user. Changes are stored per user where supported. The panel provides its own interactive controls and prompts; this README keeps the panel details inside the bot rather than duplicating every option here.
 
-### Owner Settings — `/bsetting`
+### Owner Settings: `/bsetting`
 
 Opens the owner-only control panel. It provides runtime feature controls and editable configuration values. Access is restricted to the configured owner. The panel itself displays the available controls and current values.
 
-## Access Management
+## ⌬ Access Management
 
 The owner can manage access from Telegram:
 
-- `/auth` — authorize the replied-to user, supplied ID, or current chat.
-- `/unauth` — remove authorization for the replied-to user, supplied ID, or current chat.
-- `/addadmin` — promote a user by replying to them or supplying their numeric user ID.
-- `/rmadmin` — remove admin status using the same targeting method.
+➲ `/auth` authorizes the replied-to user, supplied ID, or current chat.
+➲ `/unauth` removes authorization for the replied-to user, supplied ID, or current chat.
+➲ `/addadmin` promotes a user by replying to them or supplying their numeric user ID.
+➲ `/rmadmin` removes admin status using the same targeting method.
 
 Only the configured owner can use these management commands.
 
-## Configuration
+## ⌬ Configuration
 
 ZxZone reads configuration from `config.py` when present, otherwise it falls back to environment variables.
 
@@ -134,18 +141,17 @@ Sample templates are included as `config_sample.py` (for `config.py`) and `.env.
 | `API_HASH` | Telegram application API hash |
 | `OWNER_ID` | Numeric Telegram ID of the owner |
 
-
 `MONGO_URI` is optional; without it, user and owner setting changes will not persist across restarts. Other configuration values are grouped in `config_sample.py`. Configure only the integrations you intend to use.
 
-**Important:** Never commit `config.py`, bot tokens, API hashes, database credentials, session strings, or provider API keys to a public repository. Store secrets in your deployment platform's protected environment settings.
+> **Important:** Never commit `config.py`, bot tokens, API hashes, database credentials, session strings or provider API keys to a public repository. Store secrets in your deployment platform's protected environment settings.
 
-## Run Locally
+## ⌬ Run Locally
 
 ### 1. Get the source
 
 ```bash
 git clone https://github.com/Tj-Bots/ZxZone-Tg.git
-cd YOUR_REPOSITORY_DIRECTORY
+cd ZxZone-Tg
 ```
 
 ### 2. Prepare Python
@@ -172,7 +178,7 @@ venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-The project also relies on system utilities declared in the Docker image, including FFmpeg, MediaInfo, 7-Zip, aria2, and rclone.
+The project also relies on system utilities declared in the Docker image, including FFmpeg, MediaInfo, 7-Zip, aria2 and rclone.
 
 ### 4. Configure
 
@@ -190,19 +196,19 @@ Or use the included startup script on Linux:
 bash start.sh
 ```
 
-## Deployment
+## ⌬ Deployment
 
 | Platform | Configuration | Start method |
 |---|---|---|
-| [VPS](#vps-deployment-docker-compose) | `.env` | Docker Compose |
-| [Google Colab](#google-colab-deployment) | Notebook form or Colab Secrets | One-click notebook, or `python3 -m bot.main` |
-| [Heroku](#heroku-deployment) | Config Vars | `heroku.yml` |
+| [VPS](#vps-docker-compose) | `.env` | Docker Compose |
+| [Google Colab](#google-colab) | Notebook form or Colab Secrets | One-click notebook, or `python3 -m bot.main` |
+| [Heroku](#heroku) | Config Vars | `heroku.yml` |
 
 Run only one instance per bot token at a time.
 
-## VPS Deployment (Docker Compose)
+### VPS (Docker Compose)
 
-### 1. Install Docker
+#### 1. Install Docker
 
 For Ubuntu or Debian, run as root (or prefix with `sudo`):
 
@@ -212,7 +218,7 @@ curl -fsSL https://get.docker.com | sh
 docker compose version
 ```
 
-### 2. Get the source and configure
+#### 2. Get the source and configure
 
 ```bash
 git clone https://github.com/Tj-Bots/ZxZone-Tg.git zxzone
@@ -224,13 +230,13 @@ nano .env
 
 Fill in at least `API_ID`, `API_HASH`, `BOT_TOKEN` and `OWNER_ID`. Set `MONGO_URI` if settings should survive restarts.
 
-### 3. Build and start
+#### 3. Build and start
 
 ```bash
 docker compose up -d --build
 ```
 
-### Everyday commands
+#### Everyday commands
 
 | Task | Command |
 |---|---|
@@ -245,7 +251,7 @@ docker compose up -d --build
 
 `docker compose restart` does not reload `.env`.
 
-### Update the bot
+#### Update the bot
 
 ```bash
 git pull
@@ -254,7 +260,7 @@ docker compose up -d --build
 
 Compose does not run `update.py`, so the code changes only when you pull and rebuild. To refresh the base image and system packages as well, run `docker compose build --pull --no-cache` before `docker compose up -d`.
 
-### Persistent data
+#### Persistent data
 
 | Host path | Contents |
 |---|---|
@@ -273,23 +279,23 @@ docker compose start
 
 No ports are published. The qBittorrent WebUI listens only on `127.0.0.1` inside the container, and the bot starts and stops it as needed (`QBT_BINARY=zx_worker` is set by the image).
 
-## Google Colab Deployment
-
-> **Restriction:** Google's [Colab FAQ](https://research.google.com/colaboratory/faq.html) disallows torrents, peer-to-peer file sharing, file hosting and media serving on managed runtimes. Keep torrents disabled there, and check that your use of the bot is permitted. A VPS is the better choice for continuous use. Colab runtimes are temporary.
-
-### Option A · One-click notebook (recommended)
+### Google Colab
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Tj-Bots/ZxZone-Tg/blob/main/colab/ZxZone.ipynb)
 
+> **Restriction:** Google's [Colab FAQ](https://research.google.com/colaboratory/faq.html) disallows torrents, peer-to-peer file sharing, file hosting and media serving on managed runtimes. Keep torrents disabled there, and check that your use of the bot is permitted. A VPS is the better choice for continuous use. Colab runtimes are temporary.
+
+#### Option A: one-click notebook (recommended)
+
 1. Open the notebook with the badge above.
-2. **Install** — press ▶️ once (about 1–2 minutes).
-3. **Settings** — fill the required fields (`API_ID`, `API_HASH`, `BOT_TOKEN`, `OWNER_ID`) and press ▶️.
-4. **Run** — press ▶️; the bot starts and live logs stream under the cell. Stop the cell to stop the bot.
-5. **Update** *(optional)* — stop the Run cell, run the Update cell, then start Run again.
+2. **Install**: run the cell once (about 1-2 minutes).
+3. **Settings**: fill the required fields (`API_ID`, `API_HASH`, `BOT_TOKEN`, `OWNER_ID`) and run the cell. Empty fields fall back to the Colab **Secrets** panel.
+4. **Run**: the bot starts and live logs stream under the cell (errors in red, warnings in yellow). Stop the cell to stop the bot.
+5. **Update** *(optional)*: stop the Run cell, run the Update cell, then start Run again.
 
-The notebook installs from this repository by default (`REPO` in the Install cell); change it only if you use your own fork. Values entered in the form live only in the runtime, so **do not share the notebook after filling the form** — or leave the fields empty and use the Colab **Secrets** panel instead.
+The notebook installs from this repository by default (`REPO` in the Install cell); change it only if you use your own fork. Values entered in the form live only in the runtime, so **do not share the notebook after filling the form**, or leave the fields empty and use the Colab **Secrets** panel instead.
 
-### Option B · Manual cells
+#### Option B: manual cells
 
 Add `API_ID`, `API_HASH`, `BOT_TOKEN`, `OWNER_ID` and (optionally) `MONGO_URI` in the Colab **Secrets** panel and enable notebook access for each. Then run these cells.
 
@@ -319,11 +325,11 @@ os.environ["DISABLE_TORRENTS"] = "true"
 
 Stop the cell to stop the bot. To update, run `!git pull` inside the project folder and start the last cell again. A setting saved in MongoDB through `/bsetting` overrides the environment value, so make sure torrents are not switched back on there.
 
-## Heroku Deployment
+### Heroku
 
 Heroku builds the `Dockerfile` using `heroku.yml`. Review Heroku's Acceptable Use Policy for the features you enable.
 
-> **Auto-sync:** The Heroku start command runs `update.py`, which replaces the running code with `SYNC_REPO_URL` / `SYNC_BRANCH`. If `SYNC_REPO_URL` is not set, it pulls `https://github.com/obscure-n8/ZxZone-Tg`, which can overwrite your own changes. Set it to your own repository.
+> **Auto-sync:** The Heroku start command runs `update.py`, which replaces the running code with `SYNC_REPO_URL` / `SYNC_BRANCH`. If `SYNC_REPO_URL` is not set, it pulls `https://github.com/Tj-Bots/ZxZone-Tg` (branch `main`), which can overwrite your own changes. Set it to your own repository.
 
 ```bash
 heroku login
@@ -347,7 +353,7 @@ heroku ps:scale worker=1 -a YOUR_APP_NAME
 
 The Heroku filesystem is temporary: downloads, thumbnails, uploaded user files and logs are lost when the dyno restarts.
 
-## Plain Docker (without Compose)
+### Plain Docker
 
 ```bash
 docker build -t zxzone .
@@ -356,18 +362,18 @@ docker run -d --name zxzone --init --restart unless-stopped --env-file .env zxzo
 
 This form has no persistent volumes. Write values in `.env` without quotes when using `docker run`.
 
-## Project Structure
+## ⌬ Project Structure
 
 ```text
 ZxZone-Tg/
 ├── bot/
-│   ├── core/
-│   ├── helper/
-│   ├── modules/
+│   ├── core/          # config, database, client
+│   ├── helper/        # utilities, status and message builders
+│   └── modules/       # command handlers
+├── colab/
+│   └── ZxZone.ipynb   # one-click Colab notebook
 ├── config_sample.py
 ├── .env.example
-├── colab/
-│   └── ZxZone.ipynb
 ├── .dockerignore
 ├── docker-compose.yml
 ├── requirements.txt
@@ -378,38 +384,30 @@ ZxZone-Tg/
 └── update.py
 ```
 
-## Logs & Troubleshooting
+## ⌬ Logs & Troubleshooting
 
-- **Bot does not start:** Verify the required Telegram credentials and database configuration.
-- **Commands do not appear:** Restart the bot and check that command registration completed successfully.
-- **A settings panel is unavailable:** Confirm that the command is being used by the correct account and that the account has the required access.
-- **A task does not respond:** Check the runtime log and the task's current state before retrying.
-- **An integration is unavailable:** Verify its configuration, credentials, and required system dependency.
-- **Docker build fails:** Review the package installation output and confirm that the build has access to the required package sources.
+➲ **Bot does not start:** verify the required Telegram credentials and database configuration.
+➲ **Commands do not appear:** restart the bot and check that command registration completed successfully.
+➲ **A settings panel is unavailable:** confirm that the command is used by the correct account and that the account has the required access.
+➲ **A task does not respond:** check the runtime log and the task's current state before retrying.
+➲ **An integration is unavailable:** verify its configuration, credentials and required system dependency.
+➲ **Docker build fails:** review the package installation output and confirm that the build has access to the required package sources.
 
 The bot writes runtime output to `zxzone.log` (`data/logs/zxzone.log` with Docker Compose) and the process console.
 
-## Security Notes
+## ⌬ Security Notes
 
-- Keep all credentials private.
-- Restrict owner and admin access to trusted accounts.
-- Do not expose private configuration files or session data.
-- Use only content and services you are authorized to access.
-- Back up important configuration and database data securely.
+➲ Keep all credentials private.
+➲ Restrict owner and admin access to trusted accounts.
+➲ Do not expose private configuration files or session data.
+➲ Use only content and services you are authorized to access.
+➲ Back up important configuration and database data securely.
 
-## Security Notes
-
-- Keep all credentials private.
-- Restrict owner and admin access to trusted accounts.
-- Do not expose private configuration files or session data.
-- Use only content and services you are authorized to access.
-- Back up important configuration and database data securely.
-
-## Credits
+## ⌬ Credits
 
 <div align="center">
 
-### Developed & Maintained by
+### Developed by
 
 # **Obscure-n8**
 
@@ -423,6 +421,6 @@ Fork maintained by [Tj-Bots](https://github.com/Tj-Bots/ZxZone-Tg)
 
 <div align="center">
 
-*Built with focus, continuous development, and attention to detail.*
+*Built with focus, continuous development and attention to detail.*
 
 </div>
