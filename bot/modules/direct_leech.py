@@ -17,15 +17,17 @@ from bot.helper.utils import format_size, format_time, get_progress_bar
 from bot.helper.security import is_authorized, is_admin, check_storage_and_limit
 from bot.helper.media_utils import is_video, is_audio, get_media_info, take_thumbnail, split_file, split_video_media
 from bot.modules.user_settings import THUMB_DIR
-from bot.helper.status_ui import build_status_text, render_task_text, find_task, user_label, task_owner_id
+from bot.helper.status_ui import build_status_text, render_task_text, find_task, user_label, task_owner_id, all_tasks
 from bot.helper.upload_utils import make_upload_reply_anchor, send_task_completed, safe_name, send_with_optional_reply
 from bot.helper.qbt_manager import QBT
-from bot.helper.fmt import panel, notice, denied, esc
+from bot.helper.fmt import panel, notice, denied, esc, ok
 from bot.helper.buttons import btn, markup
 from bot.helper.restart import TaskDict
+from bot.helper.leech_flags import parse_flags, FLAGS_HELP
 from bot.helper.task_msgs import cancelled_text, failed_text
 
 ACTIVE_TASKS = TaskDict()
+MEDIA_KEYS = ("document", "video", "audio", "animation", "voice", "video_note")
 
 async def _auto_refresh_status(gid: str, status_msg):
     """Refresh the visible status every 10 seconds, even between progress hooks."""
@@ -195,6 +197,52 @@ def load_leech_handlers():
             except Exception:
                 pass
 
+    def _own_tasks(user_id):
+        return [t for t in all_tasks() if task_owner_id(t) == user_id]
+
+    @bot.on_message(filters.command([f"cancelall{suffix}", f"ca{suffix}"]))
+    async def cancel_all_cmd(_, message):
+        if not message.from_user:
+            return
+        tasks = _own_tasks(message.from_user.id)
+        if not tasks:
+            return await message.reply_text(notice("You have no running tasks."))
+        uid = message.from_user.id
+        await message.reply_text(
+            panel("Cancel all your tasks?", [("Tasks", str(len(tasks)))]),
+            reply_to_message_id=message.id,
+            reply_markup=markup([[
+                btn("✓ Yes, Cancel", f"zx_caall_yes_{uid}", "danger"),
+                btn("✘ No", f"zx_caall_no_{uid}", "primary"),
+            ]]),
+        )
+
+    @bot.on_callback_query(filters.regex(r"^zx_caall_"))
+    async def cancel_all_callback(_, query):
+        _, _, kind, uid = query.data.split("_")
+        uid = int(uid)
+        if query.from_user.id != uid and not is_admin(query.from_user.id):
+            return await query.answer("Only the task owner or an admin can do this.", show_alert=True)
+        command_message = query.message.reply_to_message
+        if kind == "yes":
+            count = 0
+            for task in _own_tasks(uid):
+                if await _cancel_shared_task(task["gid"]):
+                    count += 1
+            await query.message.edit_text(ok("Tasks Cancelled", [("Count", str(count))]))
+            await query.answer("Tasks cancelled.")
+        else:
+            await query.answer("Tasks kept.")
+            try:
+                await query.message.delete()
+            except Exception:
+                pass
+        if command_message:
+            try:
+                await command_message.delete()
+            except Exception:
+                pass
+
     @bot.on_message(filters.command([f"leech{suffix}", "l"]))
     async def leech_cmd(_, message):
         if not is_authorized(message):
@@ -209,36 +257,39 @@ def load_leech_handlers():
         user_mention = message.from_user.mention if message.from_user else "User"
         user_data = DbManager.get_user_data(uid)
 
-        raw_text = message.text.split(maxsplit=1)
+        command_text = message.text or message.caption or ""
+        parts = command_text.split(maxsplit=1)
+        try:
+            args, flags = parse_flags(parts[1] if len(parts) > 1 else "")
+        except ValueError as error:
+            return await message.reply_text(notice(esc(str(error)), "Invalid Flag", "fail"))
+        custom_name = flags.get("n")
         reply_source = message.reply_to_message
         telegram_source = None
-        if len(raw_text) < 2 and reply_source:
-            reply_body = reply_source.text or reply_source.caption or ""
-            url_match = re.search(r"https?://\S+", reply_body)
-            if url_match:
-                raw_text = [message.text, url_match.group(0).rstrip(")]>.,")]
-            elif any(getattr(reply_source, key, None) for key in ("document", "video", "audio", "animation")):
-                telegram_source = reply_source
-                media = reply_source.document or reply_source.video or reply_source.audio or reply_source.animation
-                suggested = getattr(media, "file_name", None) or getattr(media, "file_unique_id", None) or f"telegram_file_{message.id}"
-                file_name = sanitize_filename(suggested, f"zx_file_{message.id}")
-                raw_text = [message.text, "telegram-file"]
-        if len(raw_text) < 2:
-            return await message.reply_text(panel("Invalid Request", [
-                    ("Usage", f"<code>/leech{suffix} https://link.com</code>"),
-                    ("Rename", f"<code>/leech{suffix} https://link.com -n NewName.mp4</code>"),
-                ], "fail"))
+        url = args
+        file_name = None
+        own_media = any(getattr(message, key, None) for key in MEDIA_KEYS)
+        if not url:
+            if own_media:
+                telegram_source = message
+            elif reply_source:
+                reply_body = reply_source.text or reply_source.caption or ""
+                url_match = re.search(r"https?://\S+", reply_body)
+                if url_match:
+                    url = url_match.group(0).rstrip(")]>.,")
+                elif any(getattr(reply_source, key, None) for key in MEDIA_KEYS):
+                    telegram_source = reply_source
+        if telegram_source is not None:
+            media = next(getattr(telegram_source, key) for key in MEDIA_KEYS if getattr(telegram_source, key, None))
+            suggested = getattr(media, "file_name", None) or getattr(media, "file_unique_id", None) or f"telegram_file_{message.id}"
+            file_name = sanitize_filename(suggested, f"zx_file_{message.id}")
+        if not url and telegram_source is None:
+            rows = [("Usage", f"<code>/leech{suffix} https://link.com</code>"),
+                    ("Telegram file", f"Reply to a file or video with <code>/leech{suffix}</code>")]
+            rows += [(flag, text) for flag, text in FLAGS_HELP]
+            return await message.reply_text(panel("Leech Flags", rows))
 
-        cmd_body = raw_text[1].strip()
-        custom_name = None
-        if " -n " in cmd_body:
-            url_part, name_part = cmd_body.split(" -n ", maxsplit=1)
-            url = url_part.strip()
-            custom_name = name_part.strip()
-        else:
-            url = cmd_body
-
-        if not telegram_source and not url.startswith(("http://", "https://")):
+        if telegram_source is None and not url.startswith(("http://", "https://")):
             return await message.reply_text(
                 notice("Send a valid HTTP or HTTPS link.", "Invalid Link", "fail")
             )
@@ -250,7 +301,7 @@ def load_leech_handlers():
         else:
             file_name = sanitize_filename(custom_name or raw_url_name, f"zx_file_{gid}")
         start_time = time.time()
-        dl_dir = os.path.join("downloads", gid)
+        dl_dir = os.path.abspath(os.path.join("downloads", gid))
         os.makedirs(dl_dir, exist_ok=True)
 
         ACTIVE_TASKS[gid] = {
@@ -276,7 +327,34 @@ def load_leech_handlers():
                     file_name = sanitize_filename(custom_name, file_name)
                 file_name = apply_user_affixes(file_name, user_data)
                 file_path = os.path.join(dl_dir, file_name)
-                await telegram_source.download(file_name=file_path)
+                tg_last = [0.0]
+
+                async def tg_progress(current, total):
+                    now = time.time()
+                    if now - tg_last[0] < ZxConfig.STATUS_REFRESH_SEC and current < total:
+                        return
+                    tg_last[0] = now
+                    elapsed = max(0.01, now - start_time)
+                    speed = current / elapsed
+                    status_text = build_status_text(
+                        file_name=file_name, pct=(current * 100 / total) if total else 0,
+                        stage_status="Downloading", done_size=format_size(current),
+                        total_size=format_size(total), speed=format_size(speed),
+                        eta=format_time((total - current) / speed) if speed and total else "0s",
+                        engine_name="Telegram", user_mention=user_mention, gid=gid,
+                    )
+                    try:
+                        await status_msg.edit_text(status_text, reply_markup=get_status_buttons(gid))
+                    except Exception:
+                        pass
+
+                # Pyrogram resolves relative paths against the folder of the main script
+                # (bot/), so always pass an absolute path and trust the returned one.
+                saved = await telegram_source.download(file_name=file_path, progress=tg_progress)
+                if saved:
+                    file_path = str(saved)
+                if not os.path.isfile(file_path):
+                    raise Exception("Telegram file could not be downloaded")
                 total_size = os.path.getsize(file_path)
                 ok, reason = check_storage_and_limit(total_size, ZxConfig.DIRECT_LIMIT)
                 if not ok:
@@ -342,11 +420,15 @@ def load_leech_handlers():
             # Split handling
             safe_bot_limit = 2097152000
             max_allowed = ZxClient.MAX_SPLIT_SIZE if ZxClient.IS_PREMIUM_USER else safe_bot_limit
-            user_split = user_data.get("split_size", ZxConfig.DEFAULT_SPLIT_SIZE)
+            user_split = flags.get("sp") or user_data.get("split_size", ZxConfig.DEFAULT_SPLIT_SIZE)
             split_limit = min(user_split, max_allowed)
             equal_splits = user_data.get("equal_splits", ZxConfig.EQUAL_PARTS)
 
             as_media = user_data.get("upload_as_media", ZxConfig.UPLOAD_AS_MEDIA)
+            if flags.get("d"):
+                as_media = False
+            elif flags.get("med"):
+                as_media = True
             split_status = "Splitting video for Telegram" if as_media and is_video(file_path) else "Splitting file"
             ACTIVE_TASKS[gid]["last_text"] = build_status_text(
                 file_name=file_name, pct=0, stage_status=split_status,
@@ -482,6 +564,7 @@ def load_leech_handlers():
             await send_task_completed(
                 message, file_name=file_name, total_size=uploaded_size,
                 mode="Direct", started=start_time, user_mention=user_mention,
+                files=total_parts,
             )
 
         except asyncio.CancelledError:

@@ -414,7 +414,7 @@ def load_bsetting_handlers():
                 return await message.reply_text(notice("Send the file as a document.", "Invalid File", "fail"))
             key = state["key"]
             os.makedirs(PRIVATE_DIR, exist_ok=True)
-            await message.download(file_name=private_path(key))
+            await message.download(file_name=os.path.abspath(private_path(key)))
             OWNER_INPUT_STATE.pop(uid, None)
             await drop()
             text, buttons = file_ui(key)
@@ -424,7 +424,7 @@ def load_bsetting_handlers():
             if not message.document:
                 return await message.reply_text(notice("Send the JSON file as a document.", "Invalid File", "fail"))
             os.makedirs(PRIVATE_DIR, exist_ok=True)
-            path = await message.download(file_name=os.path.join(PRIVATE_DIR, "import.json"))
+            path = await message.download(file_name=os.path.abspath(os.path.join(PRIVATE_DIR, "import.json")))
             OWNER_INPUT_STATE.pop(uid, None)
             applied, skipped = 0, 0
             try:

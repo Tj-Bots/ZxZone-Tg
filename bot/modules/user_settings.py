@@ -6,7 +6,7 @@ from bot.core.config_manager import ZxConfig
 from bot.core.db_manager import DbManager
 from bot.core.zx_client import ZxClient
 from bot.helper.buttons import btn, markup
-from bot.helper.fmt import denied, esc, notice, title, tree
+from bot.helper.fmt import denied, esc, notice, ok, title, tree
 from bot.helper.security import is_authorized
 
 USER_INPUT_STATE = {}
@@ -171,6 +171,18 @@ def load_usetting_handlers():
         text, buttons = main_ui(message.from_user.id)
         await message.reply_text(text, reply_markup=buttons, reply_to_message_id=message.id)
 
+    @bot.on_message(filters.command([f"t{suffix}"]))
+    async def thumb_cmd(_, message):
+        if not message.from_user or not is_authorized(message):
+            return await message.reply_text(denied("You are not authorized to use the bot."))
+        photo = message.reply_to_message.photo if message.reply_to_message else None
+        if not photo:
+            return await message.reply_text(notice(f"Reply to a photo with /t{suffix} to set it as your thumbnail."))
+        uid = message.from_user.id
+        await message.reply_to_message.download(file_name=os.path.abspath(os.path.join(THUMB_DIR, f"{uid}.jpg")))
+        DbManager.update_user_data(uid, {"thumb_file_id": photo.file_id})
+        await message.reply_text(ok("Thumbnail Saved", ["Your thumbnail is set."]))
+
     @bot.on_callback_query(filters.regex(r"^us\|"))
     async def usetting_callbacks(_, query):
         parts = query.data.split("|")
@@ -250,12 +262,12 @@ def load_usetting_handlers():
         if kind == "file":
             if not message.document:
                 return await retry("Send the file as a document.")
-            await message.download(file_name=_user_file(uid, key))
+            await message.download(file_name=os.path.abspath(_user_file(uid, key)))
             return await finish()
         if kind == "thumb":
             if not message.photo:
                 return await retry("Send a valid photo.")
-            await message.download(file_name=os.path.join(THUMB_DIR, f"{uid}.jpg"))
+            await message.download(file_name=os.path.abspath(os.path.join(THUMB_DIR, f"{uid}.jpg")))
             DbManager.update_user_data(uid, {"thumb_file_id": message.photo.file_id})
             return await finish()
 
