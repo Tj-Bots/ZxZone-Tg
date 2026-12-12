@@ -408,6 +408,7 @@ async def _start_task(message, kind, source, quality=None, custom_name=None):
             message, file_name=completed_name, total_size=task.get("uploaded_size", 0),
             mode="yt-dlp" if kind == "yt-dlp" else "qBittorrent",
             started=task.get("started_at", time.time()), user_mention=user_mention,
+            files=max(1, len(uploaded_names)),
         )
     except asyncio.CancelledError:
         task["cancelled"] = True

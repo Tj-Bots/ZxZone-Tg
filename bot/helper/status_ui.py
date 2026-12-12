@@ -173,9 +173,15 @@ def pages(tasks):
     return max(1, -(-len(tasks) // size)), size
 
 
-def build_status_page(page=1):
-    """Return (text, markup) for /status, or (None, None) when nothing is running."""
+def build_status_page(page=1, uid=None):
+    """Return (text, markup) for /status, or (None, None) when nothing is running.
+
+    With uid only that user's tasks are listed (/status me).
+    """
     tasks = all_tasks()
+    if uid:
+        tasks = [t for t in tasks if task_owner_id(t) == uid]
+    prefix = "st_mine" if uid else "st_page"
     if not tasks:
         return None, None
     total, size = pages(tasks)
@@ -184,12 +190,12 @@ def build_status_page(page=1):
     body = "\n\n".join(task_block(t) for t in chunk)
     text = f"{_header()}{body}\n\n{bot_stats(len(tasks))}"
     if total == 1:
-        rows = [[btn("⟳ Refresh", "st_page_1", "primary")]]
+        rows = [[btn("⟳ Refresh", f"{prefix}_1", "primary")]]
     else:
         rows = [[
-            btn("⫷", f"st_page_{page - 1 if page > 1 else total}", "primary"),
-            btn(f"⌬ Pages {page}/{total}", f"st_page_{page}", "primary"),
-            btn("⫸", f"st_page_{page + 1 if page < total else 1}", "primary"),
+            btn("⫷", f"{prefix}_{page - 1 if page > 1 else total}", "primary"),
+            btn(f"⌬ Pages {page}/{total}", f"{prefix}_{page}", "primary"),
+            btn("⫸", f"{prefix}_{page + 1 if page < total else 1}", "primary"),
         ]]
     return text, markup(rows)
 

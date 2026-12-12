@@ -34,14 +34,24 @@ async def make_upload_reply_anchor(message, uploader, target_chat):
         return None
 
 
-async def send_task_completed(message, *, file_name, total_size, mode, started, user_mention):
-    text = ok("Task Completed", [
-        ("Name", f"<code>{safe_name(file_name)}</code>"),
-        ("Size", format_size(total_size)),
-        ("Mode", html.escape(mode_tag(mode))),
-        ("Time", format_time(time.time() - started)),
-        ("User", user_mention),
-    ])
+async def send_task_completed(message, *, file_name, total_size, mode, started, user_mention, files=1):
+    from bot.core.config_manager import ZxConfig
+    sent_line = (
+        "File(s) have been Sent to Bot PM (Private)"
+        if ZxConfig.BOT_PM or message.chat.id != getattr(message.from_user, "id", None)
+        else "File(s) have been Sent. Access via Links..."
+    )
+    text = (
+        ok("Task Completed", [
+            ("Name", f"<code>{safe_name(file_name)}</code>"),
+            ("Size", format_size(total_size)),
+            ("Elapsed", format_time(time.time() - started)),
+            ("Mode", html.escape(mode_tag(mode))),
+            ("Total Files", str(files)),
+            ("By", user_mention),
+        ])
+        + f"\n\n➲ <b><i>{sent_line}</i></b>"
+    )
     try:
         return await message.reply_text(text, reply_to_message_id=message.id)
     except Exception:
