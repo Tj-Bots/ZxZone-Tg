@@ -14,10 +14,9 @@ import psutil
 from bot import bot_start_time
 from bot.core.config_manager import ZxConfig
 from bot.helper.buttons import btn, markup
-from bot.helper.fmt import esc, mode_tag
-from bot.helper.utils import format_size, format_time, get_progress_bar
+from bot.helper.fmt import esc, mode_tag, sc
+from bot.helper.utils import format_size, format_time, get_progress_bar, parse_size
 
-_net = {"time": 0.0, "sent": 0, "recv": 0, "up": 0.0, "down": 0.0}
 
 
 def format_uptime():
@@ -32,22 +31,6 @@ def format_uptime():
     if minutes:
         return f"{minutes}m {seconds}s"
     return f"{seconds}s"
-
-
-def _net_speed():
-    """Network speed since the previous call, in bytes per second."""
-    now = time.time()
-    try:
-        io = psutil.net_io_counters()
-    except Exception:
-        return 0.0, 0.0
-    if _net["time"] and now - _net["time"] >= 1:
-        span = now - _net["time"]
-        _net["up"] = max(0, io.bytes_sent - _net["sent"]) / span
-        _net["down"] = max(0, io.bytes_recv - _net["recv"]) / span
-    if not _net["time"] or now - _net["time"] >= 1:
-        _net.update(time=now, sent=io.bytes_sent, recv=io.bytes_recv)
-    return _net["down"], _net["up"]
 
 
 def all_tasks():
@@ -123,20 +106,33 @@ def task_block(task):
     return text
 
 
-def bot_stats(active):
-    cpu = psutil.cpu_percent()
-    ram = psutil.virtual_memory().percent
+def _task_speeds(tasks):
+    down = up = 0.0
+    for task in tasks:
+        stage = str(task.get("stage") or "")
+        speed = parse_size(task.get("speed"))
+        if stage.startswith("Upload"):
+            up += speed
+        elif stage.startswith("Download"):
+            down += speed
+    return down, up
+
+
+def _free():
     try:
-        free = format_size(shutil.disk_usage(".").free)
+        return format_size(shutil.disk_usage(".").free)
     except OSError:
-        free = "N/A"
-    down, up = _net_speed()
+        return "N/A"
+
+
+def bot_stats(active, tasks=None):
+    down, up = _task_speeds(tasks if tasks is not None else all_tasks())
     return (
         "⌬ <b><i>Bot Stats</i></b>\n"
         f"<blockquote><b>╭</b> <b>Active Tasks:</b> {active}\n"
-        f"┠ <b>Ram:</b> {ram:.0f}% | <b>Cpu:</b> {cpu:.0f}%\n"
+        f"┠ <b>Ram:</b> {psutil.virtual_memory().percent:.1f}% | <b>Cpu:</b> {psutil.cpu_percent():.1f}%\n"
         f"┠ <b>Uptime:</b> {format_uptime()}\n"
-        f"┠ <b>Free:</b> {free}\n"
+        f"┠ <b>Free:</b> {_free()}\n"
         f"<b>╰</b> <b>DL:</b> {format_size(down)}/s | <b>Ul:</b> {format_size(up)}/s</blockquote>"
     )
 
@@ -188,21 +184,29 @@ def build_status_page(page=1, uid=None):
     page = max(1, min(page, total))
     chunk = tasks[(page - 1) * size: page * size]
     body = "\n\n".join(task_block(t) for t in chunk)
-    text = f"{_header()}{body}\n\n{bot_stats(len(tasks))}"
+    text = f"{_header()}{body}\n\n{bot_stats(len(tasks), tasks)}"
     if total == 1:
-        rows = [[btn("⟳ Refresh", f"{prefix}_1", "primary")]]
+        rows = [[btn(f"⟳ {sc('Refresh')}", f"{prefix}_1", "primary")]]
     else:
         rows = [[
             btn("⫷", f"{prefix}_{page - 1 if page > 1 else total}", "primary"),
-            btn(f"⌬ Pages {page}/{total}", f"{prefix}_{page}", "primary"),
+            btn(f"⌬ {sc('Pages')} {page}/{total}", f"{prefix}_{page}", "primary"),
             btn("⫸", f"{prefix}_{page + 1 if page < total else 1}", "primary"),
         ]]
     return text, markup(rows)
 
 
 def build_stats_only():
-    return f"{_header()}{bot_stats(0)}"
+    """/status with no running task."""
+    return (
+        f"<i>{sc('No Active Tasks Running!')}</i>\n\n"
+        "⌬ <b><i>Bot Stats</i></b>\n"
+        "<blockquote><b>╭</b> <b>Active Tasks:</b> 0\n"
+        f"┠ <b>Ram:</b> {psutil.virtual_memory().percent:.1f}% | <b>Cpu:</b> {psutil.cpu_percent():.1f}%\n"
+        f"┠ <b>Uptime:</b> {format_uptime()}\n"
+        f"<b>╰</b> <b>Free:</b> {_free()}</blockquote>"
+    )
 
 
 def status_keyboard(gid):
-    return markup([[btn("⟳ Refresh", f"zx_refresh_{gid}", "primary")]])
+    return markup([[btn(f"⟳ {sc('Refresh')}", f"zx_refresh_{gid}", "primary")]])

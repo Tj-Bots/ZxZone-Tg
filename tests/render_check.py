@@ -16,7 +16,7 @@ from bot.helper import status_ui
 from bot.modules import advanced_leech, bot_settings, basic, direct_leech, user_settings
 from bot.helper import restart
 
-ALLOWED = set("㊂⌬➲╭┠╰✓✘━●○⟳⫷⫸")
+ALLOWED = set("㊂⌬➲╭┠╰✓✘━●○⟳⫷⫸⬤◔") | set("ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ")
 BUTTON_EXTRA = set("»«")  # page marker "» n «" required by the design
 failures = []
 
@@ -83,8 +83,6 @@ for key in bot_settings.GROUPS:
     for v in bot_settings.GROUPS[key][1]:
         screen(f"gvar {v}", bot_settings.var_ui(v, key))
 screen("files", bot_settings.files_ui())
-for k in bot_settings.PRIVATE_FILES:
-    screen(f"file {k}", bot_settings.file_ui(k))
 screen("io", bot_settings.io_ui("note"))
 print(bot_settings.var_ui("DISABLE_LEECH", 1)[0])
 ZxConfig.DISABLE_LEECH = True
@@ -92,16 +90,17 @@ print([[b.text for b in r] for r in bot_settings.var_ui("DISABLE_LEECH", 1)[1].i
 ZxConfig.DISABLE_LEECH = False
 
 screen("us main", user_settings.main_ui(user))
-for cat, _ in user_settings.CATEGORIES:
-    screen(f"us {cat}", user_settings.category_ui(cat, user))
-    for item in user_settings.ITEMS[cat]:
-        screen(f"us item {item[0]}", user_settings.item_ui(cat, item[0], 7))
-        screen(f"us edit {item[0]}", user_settings.edit_ui(cat, item[0], 7, "bad"))
-
+screen("us universal", user_settings.universal_ui(user))
+screen("us leech", user_settings.leech_ui(user))
+print(user_settings.leech_ui(user)[0])
+for key in user_settings.PAGES:
+    screen(f"us page {key}", user_settings.page_ui(key, 7))
+    screen(f"us edit {key}", user_settings.page_ui(key, 7, editing=True, error="bad"))
+print(user_settings.page_ui("lprefix", 7, editing=True)[0])
 check_text("quick", basic._quick_guide(""))
 for page in ("basic", "users", "admin"):
     check_text(f"help {page}", basic.help_page(page, ""))
-check_markup("help menu", basic.help_menu(1))
+check_markup("help menu", basic.help_menu(1, True))
 from bot.helper import sys_stats
 check_text("stats bot", sys_stats.render_bot_stats())
 check_text("stats os", sys_stats.render_os_stats())

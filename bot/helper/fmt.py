@@ -88,6 +88,17 @@ def stopped(header, user, reason, mode, elapsed):
     )
 
 
+_SMALL_CAPS = str.maketrans(
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
+    "ᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢᴀʙᴄᴅᴇғɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ",
+)
+
+
+def sc(text):
+    """Small caps, as the Go bot writes some buttons and headers."""
+    return str(text).translate(_SMALL_CAPS)
+
+
 def mode_tag(engine):
     """Mode line such as '#Leech | #ytdlp'."""
     tag = {"Direct": "Direct", "yt-dlp": "ytdlp", "qBittorrent": "qBit"}.get(engine, str(engine))

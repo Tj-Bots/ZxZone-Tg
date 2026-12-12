@@ -41,6 +41,7 @@
 - [Leech Flags](#-leech-flags)
 - [Status Message](#-status-message)
 - [Settings Panels](#-settings-panels)
+- [MediaInfo](#-mediainfo)
 - [Restart Notice](#-restart-notice)
 - [Access Management](#-access-management)
 - [Configuration](#-configuration)
@@ -81,18 +82,18 @@ The available features depend on the configuration and enabled components of the
 | Owner Controls | Owner panel for every config variable, private files and import/export |
 | Access Management | User and group authorization, admin management |
 | Cloud Configuration | Cloud folder and index-related configuration |
-| Media Utilities | Integrated media and file utility dependencies |
+| Media Utilities | MediaInfo pages on Telegraph, thumbnails, video splitting |
 | Logging | Runtime log output and owner-accessible log retrieval |
 | Deployment | Docker, Colab notebook and worker-based deployment files included |
 
 ## ⌬ Commands
 
-The command suffix is configurable through `CMD_SUFFIX`. If a suffix is configured, append it to the command name.
+The command suffix is configurable through `CMD_SUFFIX`. If a suffix is configured, it is added to every command and alias, such as `/l2` and `/c2_ID`.
 
 | Command | Purpose | Access |
 |---|---|---|
-| `/start` | Welcome message with Updates, Group, Help and Close buttons | Available users |
-| `/help` | Help menu: Basic, Users, Owner & Admin pages | Available users |
+| `/start` | Welcome message with Updates, Group and Help buttons | Available users |
+| `/help` | Help menu: Basic, Users, Mics, Owner & Admins pages | Available users |
 | `/status` | Running tasks and bot stats (aliases `/s`, `/status me` for your own) | Authorized users |
 | `/stats` | Bot Stats (RAM, swap, disk) and OS Stats pages | Authorized users |
 | `/ping` | Check response latency and uptime | Available users |
@@ -109,6 +110,7 @@ The command suffix is configurable through `CMD_SUFFIX`. If a suffix is configur
 | `/restart` | Restart the bot | Owner only |
 | `/cancelall` | Cancel all your tasks after a confirmation (alias `/ca`) | Task owner |
 | `/t` | Reply to a photo to set it as your thumbnail | Authorized users |
+| `/mediainfo` | MediaInfo of a replied file or a link, as a Telegraph page (alias `/mi`) | Authorized users |
 | `/c_TASKID` | Cancel a task after a confirmation (`/cancel_TASKID` also works) | Task owner and admins |
 
 > **Note:** The exact behavior of feature commands is controlled by the running configuration. Use the bot's `/help` response for the command menu currently registered by that instance.
@@ -128,13 +130,11 @@ Example: `/leech https://example.com/file.mkv -n Movie.mkv -d -sp 1GB`
 
 ## ⌬ Status Message
 
-`/status` shows every running task and the bot stats. The command message is deleted once the status message is sent. With no running task it shows only the Bot Stats block and removes it after 3 seconds. With more tasks than `STATUS_PAGE_LIMIT`, the buttons turn into page controls.
+`/status` shows every running task and the bot stats, and keeps updating every `STATUS_REFRESH_SEC` seconds (at least 5) until the tasks end. There is one status message per chat: a new `/status` replaces the old one, and the command message is deleted. With no running task it shows only the Bot Stats block and removes it with the command after 3 seconds. With more tasks than `STATUS_PAGE_LIMIT`, the Refresh button turns into page controls.
 
 ```text
-Tj Bots | Leech Group | Updates
-
 ╭ Name: Big.Movie.2160p.mkv
-┠ [●●●●●○○○○○○○] 42.5%
+┠ [⬤⬤⬤⬤⬤○○○○○○○] 42.5%
 ┠ Status: Downloading
 ┠ Processed: 1.70 GB of 4.00 GB
 ┠ Speed: 12.40 MB/s
@@ -146,13 +146,13 @@ Tj Bots | Leech Group | Updates
 
 ⌬ Bot Stats
 ╭ Active Tasks: 1
-┠ Ram: 21% | Cpu: 8%
+┠ Ram: 21.4% | Cpu: 8.0%
 ┠ Uptime: 3h 12m 5s
 ┠ Free: 48.20 GB
 ╰ DL: 12.60 MB/s | Ul: 0.00 B/s
 ```
 
-The first line is the configurable `STATUS_HEADER` (HTML). Set `STATUS_QUOTE=true` to wrap each task in a blockquote, and `DELETE_LINKS=true` to stop the status word from linking to the command message. Torrent tasks also show a Seeders and Leechers line. Buttons are colored through Telegram's button styles: the page and refresh buttons are blue.
+`STATUS_HEADER` (HTML, empty by default) is shown above the tasks when set. Set `STATUS_QUOTE=true` to wrap each task in a blockquote, and `DELETE_LINKS=true` to stop the status word from linking to the command message. Torrent tasks also show a Seeders and Leechers line. Buttons are colored through Telegram's button styles: the page and refresh buttons are blue.
 
 ## ⌬ Settings Panels
 
@@ -160,22 +160,33 @@ Both panels follow the layout of the Go bot (azml-go) and ZxZone-MLB: a title li
 
 ### User Settings: `/usetting`
 
-The main page shows your name, username, Telegram DC and language. Leech Settings and Mirror Settings list every value in one tree; a button with a check mark (green) is a toggle that is on or a value that is set. Selecting a value opens its page with the value, a description, `Set` or `Change`, and `Delete`. Files holds `Cookies.txt` and `Token.pickle`. `Reset Setting` clears everything. While you edit, `Stop Edit` cancels, and the prompt times out after 60 seconds.
+The main page shows your name, username, Telegram DC and language, with Universal Settings and Leech Settings. A green button with a check mark is a value that is set or a toggle that is on.
+
+| Menu | Settings |
+|---|---|
+| Universal Settings | YT-DLP Options (`key:value\|key:value`, added to every `/ytdlleech`), YT-DLP Cookies (your `cookies.txt`), MediaInfo (a MediaInfo button under every leeched file) |
+| Leech Settings | Send As Document / Media, Thumbnail (also `/t`), Leech Splits with Equal Splits, Caption (`{filename}` `{size}`), Prefix, Suffix, Regex Remname (`pattern:replacement`), Dump (chat ID), Excluded Ext (skipped files of a torrent) |
+
+Each setting has its own page with the current value and a description. `Set` or `Change` asks for the value (Timeout 60 sec, `Stop Change` cancels) and `Delete` clears it. `Reset Setting` on the main page clears everything. Without `MONGO_URI` the settings are kept in memory until the bot stops.
 
 ### Owner Settings: `/bsetting`
 
-Categories: Config Variables, User Session, Private Files, Aria2c Settings, Shortener Settings and Import/Export Settings.
+Categories: Config Variables, User Session (4GB+), Private Files, Aria2c Settings, Shortener Settings and Import/Export Settings.
 
 | Category | What it does |
 |---|---|
 | Config Variables | Every variable in `config_sample.py`, 10 per page and sorted by name. A variable page shows `Variable`, `Description` and the `Value` as a spoiler (masked in groups); booleans show `True` and `False` with the current one checked. Secret values show only as Set or Not Set, and your message with the new value is deleted. |
-| User Session | Shows the user session state and edits `SESSION_STRING` and `USER_TRANSMISSION`. |
-| Private Files | Upload or remove `Cookies.txt` (used by yt-dlp for users without their own), `Token.pickle` and `rclone.conf`. |
-| Aria2c Settings | Stores `ARIA2_OPTIONS`. The current direct engine does not use it yet. |
-| Shortener Settings | Edits the shortener domain, API key and verification variables. |
-| Import/Export Settings | Exports non-secret variables to a JSON file and imports such a file. |
+| User Session (4GB+) | Status, max split size and the masked session string, with Set Session String, Reset Session and User Transmission. |
+| Private Files | Lists `Cookies.txt` (yt-dlp, for users without their own), `Token.pickle` and `rclone.conf` with a check or a cross. Send a file as a document while the menu is open to add or replace it; Delete removes it. |
+| Aria2c Settings | Shows and edits `ARIA2_OPTIONS`. The direct engine of this bot does not use aria2c yet. |
+| Shortener Settings | Access, token validity, domain and API key, with buttons to set each. Token checking is not built in yet. |
+| Import/Export Settings | Export (in PM only) sends a JSON file of the changed, non-secret variables; Import applies such a file. |
 
 A value saved here is stored in MongoDB (when `MONGO_URI` is set) and overrides `config.py` and the environment. Some variables, such as credentials and `CMD_SUFFIX`, need a restart to take effect; the description of each variable says so. Variables marked "Not used by this build yet" are saved but no code reads them.
+
+## ⌬ MediaInfo
+
+`/mediainfo` (or `/mi`) reads the first 5 MB of a replied file or a download link, runs `mediainfo` (or `ffprobe` when it is missing) and publishes the result as a Telegraph page (graph.org, with telegra.ph as a fallback). The reply has a MediaInfo button with the link. When MediaInfo is on in `/usetting` (default `SHOW_MEDIAINFO`), every leeched file gets the same button. `AUTHOR_NAME` and `AUTHOR_URL` set the author of the pages.
 
 ## ⌬ Restart Notice
 

@@ -99,9 +99,12 @@ RSS_TARGET_CHAT = ""
 TORRENT_SEARCH_API = ""
 MAX_SEARCH_RESULTS = 10
 
-# Status message (/status). Leave STATUS_HEADER out to keep the default links.
-# STATUS_HEADER = '<blockquote><a href="https://t.me/Tj_Bots">Tj Bots</a></blockquote>'
+# Status message (/status). STATUS_HEADER is optional HTML shown above the tasks.
+STATUS_HEADER = ""
 STATUS_QUOTE = False
+SHOW_MEDIAINFO = False
+AUTHOR_NAME = "ZxZone"
+AUTHOR_URL = ""
 DELETE_LINKS = False
 TIMEZONE = ""
 

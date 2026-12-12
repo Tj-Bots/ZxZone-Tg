@@ -104,14 +104,13 @@ class ZxConfig:
     MAX_SEARCH_RESULTS = 10
 
     # Status message & UI
-    STATUS_HEADER = (
-        '<blockquote><a href="https://t.me/Tj_Bots">Tj Bots</a> | '
-        '<a href="https://t.me/Tj_Leech_Group">Leech Group</a> | '
-        '<a href="https://t.me/Tj_Leech">Updates</a></blockquote>'
-    )
+    STATUS_HEADER = ""
     STATUS_QUOTE = False
     DELETE_LINKS = False
     TIMEZONE = ""
+    SHOW_MEDIAINFO = False
+    AUTHOR_NAME = "ZxZone"
+    AUTHOR_URL = ""
 
     # Custom UI & Branding
     BOT_HEADER_TEXT = "ZxZone Cloud Engine"

@@ -23,6 +23,22 @@ def format_time(seconds: float) -> str:
     return f"{s}s"
 
 def get_progress_bar(percentage: float, length: int = 12) -> str:
-    filled = int(length * percentage // 100)
-    filled = max(0, min(length, filled))
-    return "●" * filled + "○" * (length - filled)
+    """12 blocks of the Go bot: full, one half block when the rest is at least half, empty."""
+    pct = max(0.0, min(100.0, float(percentage or 0)))
+    exact = pct * length / 100
+    full = int(exact)
+    bar = "⬤" * full
+    if full < length and exact - full >= 0.5:
+        bar += "◔"
+        full += 1
+    return bar + "○" * (length - full)
+
+
+def parse_size(text) -> float:
+    """'5.00 MB' -> bytes (0 when it cannot be read)."""
+    try:
+        number, unit = str(text).split()
+        units = {"B": 1, "KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3, "TB": 1024 ** 4}
+        return float(number) * units.get(unit.upper(), 1)
+    except (ValueError, AttributeError):
+        return 0.0
