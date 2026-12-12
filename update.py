@@ -22,7 +22,7 @@ def get_var(key, default=""):
     return val
 
 # repo
-UPSTREAM_REPO = get_var("SYNC_REPO_URL", "https://github.com/obscure-n8/ZxZone-Tg")
+UPSTREAM_REPO = get_var("SYNC_REPO_URL", "https://github.com/Tj-Bots/ZxZone-Tg")
 UPSTREAM_BRANCH = get_var("SYNC_BRANCH", "main")
 
 if UPSTREAM_REPO:
