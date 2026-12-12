@@ -99,6 +99,12 @@ RSS_TARGET_CHAT = ""
 TORRENT_SEARCH_API = ""
 MAX_SEARCH_RESULTS = 10
 
+# Status message (/status). Leave STATUS_HEADER out to keep the default links.
+# STATUS_HEADER = '<blockquote><a href="https://t.me/Tj_Bots">Tj Bots</a></blockquote>'
+STATUS_QUOTE = False
+DELETE_LINKS = False
+TIMEZONE = ""
+
 # Custom UI & Branding
 BOT_HEADER_TEXT = "ZxZone Cloud Engine"
 BOT_FOOTER_TEXT = ""
@@ -111,6 +117,7 @@ JD_ACCOUNT_EMAIL = ""
 JD_ACCOUNT_PASS = ""
 MEGA_EMAIL = ""
 MEGA_PASSWORD = ""
+ARIA2_OPTIONS = ""
 
 # Feature Toggles & Restrictions
 DISABLE_TORRENTS = False

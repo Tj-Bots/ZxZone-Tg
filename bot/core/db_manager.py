@@ -33,6 +33,12 @@ class DbManager:
         cls.db.users.update_one({"_id": user_id}, {"$set": data}, upsert=True)
 
     @classmethod
+    def unset_user_data(cls, user_id: int, key: str):
+        if cls.db is None:
+            return
+        cls.db.users.update_one({"_id": user_id}, {"$unset": {key: ""}})
+
+    @classmethod
     def reset_user_data(cls, user_id: int):
         if cls.db is None:
             return
@@ -54,6 +60,12 @@ class DbManager:
             {"$set": {key: value}},
             upsert=True
         )
+
+    @classmethod
+    def delete_bot_config(cls, key: str):
+        if cls.db is None:
+            return
+        cls.db.bot_settings.update_one({"_id": "global_config"}, {"$unset": {key: ""}})
 
     @classmethod
     def load_saved_bot_config(cls):

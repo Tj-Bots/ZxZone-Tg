@@ -3,6 +3,7 @@ from logging import FileHandler, StreamHandler, basicConfig, getLogger
 from time import time
 
 bot_start_time = time()
+BOT_VERSION = "v2.0.0"
 
 basicConfig(
     format="[%(asctime)s] [%(levelname)s] - %(message)s",

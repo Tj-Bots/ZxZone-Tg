@@ -22,6 +22,15 @@ QBT_PORT = int(os.environ.get("QBT_PORT", "8090"))
 IDLE_GRACE = 5  # seconds to wait before stopping after the last task releases
 
 
+def _refresh_from_config():
+    """Pick up QBT_* values from config.py or /bsetting, falling back to the environment."""
+    global QBT_BINARY, QBT_PROFILE, QBT_PORT
+    from bot.core.config_manager import ZxConfig
+    QBT_BINARY = ZxConfig.QBT_BINARY or QBT_BINARY
+    QBT_PROFILE = ZxConfig.QBT_PROFILE or QBT_PROFILE
+    QBT_PORT = int(ZxConfig.QBT_PORT or QBT_PORT)
+
+
 def _build_conf() -> str:
     """qBittorrent.conf (v4.2+ key names; legacy [Preferences] keys kept for older builds)."""
     return (
@@ -118,6 +127,7 @@ class QbtManager:
             return False
 
     async def _start(self):
+        _refresh_from_config()
         await self._stop()
         # Docker images may rename qbittorrent-nox to zx_worker; Colab/Linux
         # packages normally expose qbittorrent-nox. Resolve either executable.

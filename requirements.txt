@@ -11,5 +11,5 @@ pymongo
 python-magic
 qbittorrent-api
 uvloop
-wzgram
+wzgram>=3.1.7
 yt-dlp[default,curl-cffi]

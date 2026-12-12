@@ -103,6 +103,16 @@ class ZxConfig:
     TORRENT_SEARCH_API = ""
     MAX_SEARCH_RESULTS = 10
 
+    # Status message & UI
+    STATUS_HEADER = (
+        '<blockquote><a href="https://t.me/Tj_Bots">Tj Bots</a> | '
+        '<a href="https://t.me/Tj_Leech_Group">Leech Group</a> | '
+        '<a href="https://t.me/Tj_Leech">Updates</a></blockquote>'
+    )
+    STATUS_QUOTE = False
+    DELETE_LINKS = False
+    TIMEZONE = ""
+
     # Custom UI & Branding
     BOT_HEADER_TEXT = "ZxZone Cloud Engine"
     BOT_FOOTER_TEXT = ""
@@ -115,6 +125,10 @@ class ZxConfig:
     JD_ACCOUNT_PASS = ""
     MEGA_EMAIL = ""
     MEGA_PASSWORD = ""
+    ARIA2_OPTIONS = ""
+    QBT_BINARY = "qbittorrent-nox"
+    QBT_PROFILE = "/app/qbt_profile"
+    QBT_PORT = 8090
 
     # Feature Toggles & Restrictions
     DISABLE_TORRENTS = False
@@ -165,6 +179,41 @@ class ZxConfig:
             raise SystemExit("CRITICAL: BOT_TOKEN, API_ID, and API_HASH must be provided!")
 
     @classmethod
+    def names(cls):
+        return sorted(a for a in dir(cls) if a.isupper() and not a.startswith("_"))
+
+    @classmethod
+    def default(cls, key):
+        return cls._defaults.get(key)
+
+    @classmethod
+    def is_changed(cls, key):
+        return getattr(cls, key, None) != cls._defaults.get(key)
+
+    @classmethod
+    def coerce(cls, key, raw):
+        """Convert text typed in a panel to the type of the variable's default."""
+        default = cls._defaults.get(key)
+        raw = str(raw).strip()
+        if isinstance(default, bool):
+            if raw.lower() in ("true", "1", "yes", "on"):
+                return True
+            if raw.lower() in ("false", "0", "no", "off"):
+                return False
+            raise ValueError("Send true or false")
+        if isinstance(default, int):
+            try:
+                return int(raw)
+            except ValueError:
+                raise ValueError("Send a whole number")
+        if isinstance(default, float):
+            try:
+                return float(raw)
+            except ValueError:
+                raise ValueError("Send a number")
+        return raw
+
+    @classmethod
     def get(cls, key, default=None):
         return getattr(cls, key, default)
 
@@ -172,3 +221,11 @@ class ZxConfig:
     def set(cls, key, value):
         if hasattr(cls, key):
             setattr(cls, key, value)
+
+
+# Built-in defaults, captured before config.py, environment or MongoDB overrides.
+ZxConfig._defaults = {
+    name: getattr(ZxConfig, name)
+    for name in dir(ZxConfig)
+    if name.isupper() and not name.startswith("_")
+}
