@@ -32,7 +32,7 @@ BOT_PM = True
 EL_CHANNEL = ""
 USER_TRANSMISSION = False
 UPLOAD_AS_MEDIA = True
-DEFAULT_SPLIT_SIZE = 2097152000 # 2000 MiB safe limit for standard Telegram bots
+DEFAULT_SPLIT_SIZE = 2097152000  # 2000 MiB = 1.95 GB (bot limit). Premium session + USER_TRANSMISSION: up to 4194304000 (3.91 GB)
 EQUAL_PARTS = False
 ALBUM_MODE = False
 FILE_PREFIX = ""

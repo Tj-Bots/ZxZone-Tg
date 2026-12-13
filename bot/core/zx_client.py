@@ -7,7 +7,7 @@ class ZxClient:
     bot = None
     user = None
     IS_PREMIUM_USER = False
-    MAX_SPLIT_SIZE = 2097152000  # 2GB default
+    MAX_SPLIT_SIZE = 2097152000  # 2000 MiB = 1.95 GB (Telegram bot limit)
 
     @classmethod
     async def start_clients(cls):
@@ -39,7 +39,7 @@ class ZxClient:
                 user_me = await cls.user.get_me()
                 cls.IS_PREMIUM_USER = bool(user_me.is_premium)
                 if cls.IS_PREMIUM_USER:
-                    cls.MAX_SPLIT_SIZE = 4194304000  # 4GB for Premium
+                    cls.MAX_SPLIT_SIZE = 4194304000  # 4000 MiB = 3.91 GB (Premium limit)
                 LOGGER.info(
                     f"User Session Started: {user_me.first_name} (Premium: {cls.IS_PREMIUM_USER})"
                 )

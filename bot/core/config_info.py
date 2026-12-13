@@ -24,7 +24,7 @@ INFO = {
     "EL_CHANNEL": "Chat ID that receives all leeched files (dump channel).",
     "USER_TRANSMISSION": "Upload with the user session when SESSION_STRING is set.",
     "UPLOAD_AS_MEDIA": "Upload videos and audio as media instead of documents.",
-    "DEFAULT_SPLIT_SIZE": "Maximum size in bytes of one uploaded part before splitting.",
+    "DEFAULT_SPLIT_SIZE": "Size in bytes of one uploaded part. 2097152000 (1.95 GB) means the upload limit: 1.95 GB, or 3.91 GB with a Premium session and USER_TRANSMISSION. A smaller value is kept.",
     "EQUAL_PARTS": "Split large files into equal-sized parts.",
     "ALBUM_MODE": "Group split parts into albums.",
     "FILE_PREFIX": "Text added before every leeched file name.",

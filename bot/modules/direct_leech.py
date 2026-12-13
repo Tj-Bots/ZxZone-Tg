@@ -24,6 +24,7 @@ from bot.helper.fmt import block, note, kv, notice, denied, esc, ok
 from bot.helper.buttons import btn, markup
 from bot.helper.restart import TaskDict
 from bot.helper.leech_flags import parse_flags, FLAGS_HELP
+from bot.helper.split_limits import split_size
 from bot.helper.leech_opts import final_name, caption as leech_caption, mediainfo_on
 from bot.helper.mediainfo import mediainfo_link
 from bot.helper.buttons import btn as make_btn, markup as make_markup
@@ -418,10 +419,8 @@ def load_leech_handlers():
                                     last_update = now
 
             # Split handling
-            safe_bot_limit = 2097152000
-            max_allowed = ZxClient.MAX_SPLIT_SIZE if ZxClient.IS_PREMIUM_USER else safe_bot_limit
-            user_split = flags.get("sp") or user_data.get("split_size", ZxConfig.DEFAULT_SPLIT_SIZE)
-            split_limit = min(user_split, max_allowed)
+            uploader_client = ZxClient.user if (ZxConfig.USER_TRANSMISSION and ZxClient.user) else ZxClient.bot
+            split_limit = split_size(user_data, flags.get("sp"), uploader_client)
             equal_splits = user_data.get("equal_splits", ZxConfig.EQUAL_PARTS)
 
             as_media = user_data.get("upload_as_media", ZxConfig.UPLOAD_AS_MEDIA)
@@ -477,7 +476,6 @@ def load_leech_handlers():
             else:
                 target_chat = message.chat.id
 
-            uploader_client = ZxClient.user if (ZxConfig.USER_TRANSMISSION and ZxClient.user) else ZxClient.bot
             upload_source = message.reply_to_message or message
             upload_reply_id = await make_upload_reply_anchor(upload_source, uploader_client, target_chat)
             uploaded_size = 0

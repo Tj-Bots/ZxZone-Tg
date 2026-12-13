@@ -36,7 +36,7 @@ class ZxConfig:
     EL_CHANNEL = ""
     USER_TRANSMISSION = False
     UPLOAD_AS_MEDIA = True
-    DEFAULT_SPLIT_SIZE = 2147483648
+    DEFAULT_SPLIT_SIZE = 2097152000  # 2000 MiB = 1.95 GB, the Telegram bot limit
     EQUAL_PARTS = False
     ALBUM_MODE = False
     FILE_PREFIX = ""

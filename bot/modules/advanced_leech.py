@@ -30,6 +30,7 @@ from bot.helper.fmt import note, denied, esc
 from bot.helper.buttons import btn, markup
 from bot.helper.leech_opts import final_name, caption as leech_caption, excluded, mediainfo_on, ytdlp_options
 from bot.helper.mediainfo import mediainfo_link
+from bot.helper.split_limits import split_size as task_split_size
 from bot.helper.restart import TaskDict
 from bot.helper.task_msgs import cancelled_text, failed_text
 
@@ -105,8 +106,7 @@ async def _upload_result(task, file_path, start_time, mode):
     file_path = _apply_leech_affixes(file_path, user_data)
     uploader = ZxClient.user if (ZxConfig.USER_TRANSMISSION and ZxClient.user) else ZxClient.bot
     target = uid if (ZxConfig.BOT_PM and uid) else _target_chat(message, user_data)
-    split_cap = ZxClient.MAX_SPLIT_SIZE if ZxClient.IS_PREMIUM_USER else 2_000_000_000
-    split_size = min(int(user_data.get("split_size", ZxConfig.DEFAULT_SPLIT_SIZE)), split_cap)
+    split_size = task_split_size(user_data, None, uploader)
     source_size = os.path.getsize(file_path)
     await _status(
         task, file_name=os.path.basename(file_path), pct=0, stage_status="Splitting",

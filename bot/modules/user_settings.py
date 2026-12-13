@@ -14,6 +14,7 @@ from bot.core.zx_client import ZxClient
 from bot.helper.buttons import btn, markup
 from bot.helper.fmt import denied, esc
 from bot.helper.leech_flags import parse_size
+from bot.helper.split_limits import max_split, normalize, split_size
 from bot.helper.security import is_authorized
 from bot.helper.utils import format_size
 
@@ -79,7 +80,7 @@ def _thumb(uid):
 
 
 def _max_split():
-    return ZxClient.MAX_SPLIT_SIZE if ZxClient.IS_PREMIUM_USER else 2097152000
+    return max_split()
 
 
 def _name_tag(user):
@@ -106,7 +107,7 @@ def _shown(uid, data, key):
             return f"Exists ({sum(1 for _ in handle)} lines)"
     if key == "split_size":
         size = data.get("split_size")
-        return format_size(size) if size else f"{format_size(min(ZxConfig.DEFAULT_SPLIT_SIZE, _max_split()))} (Default)"
+        return format_size(split_size(data)) if size else f"{format_size(split_size({}))} (Default)"
     value = data.get(STORED[key])
     if value in (None, ""):
         if key in ("lprefix", "lsuffix"):
@@ -284,7 +285,7 @@ def parse_value(uid, key, text):
         size = parse_size(value)
         if size < 10 * 1024 * 1024:
             raise ValueError("The minimum split size is 10MB")
-        return min(size, _max_split())
+        return min(normalize(size), _max_split())
     if key == "ldump":
         if not value.lstrip("-").isdigit():
             raise ValueError("Send a numeric chat ID such as -1001234567890")

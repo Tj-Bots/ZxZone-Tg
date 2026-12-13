@@ -12,6 +12,7 @@ from bot.core.zx_client import ZxClient
 from bot.helper.buttons import btn, markup
 from bot.helper.fmt import denied, esc, ok, title, tree
 from bot.helper.utils import format_size
+from bot.helper.split_limits import max_split
 from bot.helper.restart import RESTART_FILE, save_tasks
 from bot.helper.security import is_owner
 
@@ -162,7 +163,7 @@ def group_ui(key, note=""):
         text = (
             "㊂ <b><u>User Session Settings :</u></b>\n\n"
             f"<blockquote><b>╭</b> <b>Status:</b> {status}\n"
-            f"┠ <b>Max Split Size:</b> <code>{format_size(ZxClient.MAX_SPLIT_SIZE if ZxClient.IS_PREMIUM_USER else 2097152000)}</code>\n"
+            f"┠ <b>Max Split Size:</b> <code>{format_size(max_split())}</code>\n"
             f"┠ <b>User Transmission:</b> <code>{ZxConfig.USER_TRANSMISSION}</code>\n"
             f"<b>╰</b> <b>Session String:</b> <code>{mask(ZxConfig.SESSION_STRING) if has else 'Not Set'}</code></blockquote>\n\n"
             "<i>Supported session string formats: Pyrogram v2 / Pyrofork. A new session applies after /restart.</i>\n\n"
