@@ -461,7 +461,7 @@ def load_leech_handlers():
                     pass
 
             if as_media and is_video(file_path) and os.path.getsize(file_path) > split_limit:
-                files_to_upload = await split_video_media(file_path, split_limit, split_progress)
+                files_to_upload = await split_video_media(file_path, split_limit, split_progress, equal_splits)
             else:
                 files_to_upload = await split_file(file_path, split_limit, equal_splits, split_progress)
             total_parts = len(files_to_upload)

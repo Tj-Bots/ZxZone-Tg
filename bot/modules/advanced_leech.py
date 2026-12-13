@@ -129,7 +129,7 @@ async def _upload_result(task, file_path, start_time, mode):
         )
     as_media = user_data.get("upload_as_media", ZxConfig.UPLOAD_AS_MEDIA)
     if as_media and is_video(file_path) and source_size > split_size:
-        parts = await split_video_media(file_path, split_size, split_progress)
+        parts = await split_video_media(file_path, split_size, split_progress, user_data.get("equal_splits", ZxConfig.EQUAL_PARTS))
     else:
         parts = await split_file(
             file_path, split_size, user_data.get("equal_splits", ZxConfig.EQUAL_PARTS), split_progress

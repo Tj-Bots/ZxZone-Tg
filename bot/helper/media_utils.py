@@ -86,75 +86,99 @@ async def split_file(file_path: str, max_size: int, equal_splits: bool = False, 
     return part_paths
 
 
-async def split_video_media(file_path: str, max_size: int, progress_callback=None) -> list[str]:
-    """Create independently playable video segments with stream-copy (no re-encode).
+async def _duration(path: str) -> float:
+    proc = await asyncio.create_subprocess_exec(
+        "ffprobe", "-v", "error", "-show_entries", "format=duration",
+        "-of", "default=noprint_wrappers=1:nokey=1", path,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+    )
+    out, _ = await proc.communicate()
+    try:
+        return float(out.decode().strip())
+    except (ValueError, TypeError):
+        return 0.0
 
-    Unlike byte splitting, each output is a valid media container. Segment duration
-    is estimated from the source bitrate and each resulting part is size-checked.
+
+async def split_video_media(file_path: str, max_size: int, progress_callback=None, equal_splits: bool = False) -> list[str]:
+    """Split a video into playable parts with stream copy (no re-encode).
+
+    Each part is cut by size, not by an estimated time: ffmpeg copies from the
+    part's start until the part reaches the target size (-fs), so parts fill the
+    upload limit (1.95 GB, or 3.91 GB with Premium). The next part starts where the
+    previous one ended (ffmpeg starts it at the keyframe before), so nothing is lost.
+    With equal_splits the target is the file size divided evenly over the parts.
     """
     total_size = os.path.getsize(file_path)
     if total_size <= max_size:
         return [file_path]
 
-    duration, _, _ = await get_media_info(file_path)
+    duration = await _duration(file_path) or (await get_media_info(file_path))[0]
     if duration <= 0:
         raise RuntimeError("Cannot split this video as playable media: duration could not be detected.")
 
-    probe = await asyncio.create_subprocess_exec(
-        "ffprobe", "-v", "error", "-show_entries", "format=bit_rate",
-        "-of", "default=noprint_wrappers=1:nokey=1", file_path,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-    )
-    out, _ = await probe.communicate()
-    try:
-        bitrate = int(out.decode().strip())
-    except (ValueError, TypeError):
-        bitrate = int((total_size * 8) / max(duration, 1))
+    margin = 2_000_000  # -fs stops on a cluster (1 MB) boundary, plus the index written after it
+    target = max_size - margin
+    if equal_splits:
+        parts_needed = math.ceil(total_size / max_size)
+        target = min(target, math.ceil(total_size / parts_needed * 1.02))
 
-    # Leave headroom for variable bitrate and keyframe-aligned segment boundaries.
-    segment_seconds = max(10, int((max_size * 8 * 0.78) / max(bitrate, 1)))
     root, _source_ext = os.path.splitext(file_path)
-    # Matroska is a safe container for stream-copy segments from common video sources.
-    ext = ".mkv"
-    output_pattern = f"{root}.media-part%03d{ext}"
-
-    proc = await asyncio.create_subprocess_exec(
-        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", file_path,
-        "-map", "0", "-c", "copy", "-f", "segment",
-        "-segment_time", str(segment_seconds), "-reset_timestamps", "1",
-        "-segment_format", "matroska", "-progress", "pipe:1", "-nostats",
-        output_pattern, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-    )
-    stderr_task = asyncio.create_task(proc.stderr.read())
-    while True:
-        line = await proc.stdout.readline()
-        if not line:
+    parts = []
+    start = 0.0
+    index = 1
+    map_all = True
+    while start < duration - 4:
+        out_path = f"{root}.media-part{index:03d}.mkv"
+        cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-progress", "pipe:1", "-nostats",
+               "-ss", str(start), "-i", file_path, "-fs", str(target)]
+        if map_all:
+            cmd += ["-map", "0"]
+        cmd += ["-map_chapters", "-1", "-c", "copy", "-avoid_negative_ts", "make_zero",
+                "-cluster_size_limit", "1M", "-cluster_time_limit", "1000", out_path]
+        proc = await asyncio.create_subprocess_exec(*cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        stderr_task = asyncio.create_task(proc.stderr.read())
+        while True:
+            line = await proc.stdout.readline()
+            if not line:
+                break
+            if progress_callback and line.startswith(b"out_time_ms="):
+                try:
+                    seconds = start + int(line.split(b"=", 1)[1].strip()) / 1_000_000
+                    result = progress_callback(min(total_size, int(total_size * seconds / duration)), total_size)
+                    if asyncio.iscoroutine(result):
+                        await result
+                except (ValueError, ZeroDivisionError):
+                    pass
+        await proc.wait()
+        stderr = await stderr_task
+        if proc.returncode != 0:
+            if os.path.exists(out_path):
+                os.remove(out_path)
+            if map_all:
+                map_all = False  # some files cannot copy every stream: retry with the default ones
+                continue
+            raise RuntimeError(f"Playable media splitting failed: {stderr.decode(errors='ignore')[-500:]}")
+        size = os.path.getsize(out_path)
+        if size > max_size:
+            os.remove(out_path)
+            target -= (size - max_size) + margin
+            continue
+        part_duration = await _duration(out_path)
+        if part_duration <= 0:
+            os.remove(out_path)
+            raise RuntimeError("Playable media splitting failed: a part has no duration.")
+        if part_duration <= 3 and parts:
+            os.remove(out_path)
             break
-        if progress_callback and line.startswith(b"out_time_ms="):
-            try:
-                elapsed_us = int(line.split(b"=", 1)[1].strip())
-                done = min(total_size, int(total_size * (elapsed_us / 1_000_000) / max(duration, 1)))
-                result = progress_callback(done, total_size)
-                if asyncio.iscoroutine(result):
-                    await result
-            except (ValueError, ZeroDivisionError):
-                pass
-    await proc.wait()
-    stderr = await stderr_task
-    if proc.returncode != 0:
-        raise RuntimeError(f"Playable media splitting failed: {stderr.decode(errors='ignore')[-500:]}")
+        parts.append(out_path)
+        if start + part_duration >= duration - 1:
+            break
+        start += max(part_duration - 1, 1)
+        index += 1
 
-    parts = sorted(
-        os.path.join(os.path.dirname(file_path), name)
-        for name in os.listdir(os.path.dirname(file_path))
-        if name.startswith(os.path.basename(root) + ".media-part") and name.endswith(ext)
-    )
     if len(parts) < 2:
+        for part in parts:
+            os.remove(part)
         raise RuntimeError("Media splitter did not create multiple playable parts.")
-
-    oversized = [part for part in parts if os.path.getsize(part) > max_size]
-    if oversized:
-        raise RuntimeError("A media segment exceeded the Telegram upload limit. Reduce the configured split size and retry.")
-
     os.remove(file_path)
     return parts

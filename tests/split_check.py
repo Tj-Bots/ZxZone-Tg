@@ -2,6 +2,7 @@
 
 Run: API_ID=1 API_HASH=x BOT_TOKEN=x OWNER_ID=1 python tests/split_check.py [--big]
 --big also splits real 2.1 GB and 4.1 GB files (needs about 9 GB of free disk).
+--video PATH [--premium-video PATH] runs /leech on real videos (above 1.95 GB / 3.91 GB) as media.
 """
 import asyncio
 import os
@@ -80,7 +81,7 @@ if "--big" in sys.argv:
     asyncio.run(real_split(2 * GB + 100 * 1024 ** 2, sl.TG_MAX, "2.10 GB file at 1.95 GB"))
     asyncio.run(real_split(4 * GB + 100 * 1024 ** 2, sl.TG_PREMIUM_MAX, "4.10 GB file at 3.91 GB"))
 
-async def leech_end_to_end(total, premium, label, expected_limit):
+async def leech_end_to_end(total, premium, label, expected_limit, video=None):
     """Run the real /leech handler on a Telegram file and record the size of every uploaded part."""
     from types import SimpleNamespace
     uploaded = []
@@ -97,6 +98,9 @@ async def leech_end_to_end(total, premium, label, expected_limit):
 
         async def send_document(self, **kw):
             uploaded.append(os.path.getsize(kw["document"]))
+
+        async def send_video(self, **kw):
+            uploaded.append(os.path.getsize(kw["video"]))
 
     class Msg:
         def __init__(self, text=None):
@@ -119,11 +123,15 @@ async def leech_end_to_end(total, premium, label, expected_limit):
     class Source(Msg):
         def __init__(self):
             super().__init__()
-            self.document = SimpleNamespace(file_name="big.bin", file_unique_id="x")
+            self.document = SimpleNamespace(file_name="big.mkv" if video else "big.bin", file_unique_id="x")
 
         async def download(self, file_name=None, progress=None):
-            with open(file_name, "wb") as handle:
-                handle.truncate(total)
+            if video:
+                import shutil
+                shutil.copy(video, file_name)
+            else:
+                with open(file_name, "wb") as handle:
+                    handle.truncate(total)
             return file_name
 
     bot = FakeClient()
@@ -131,7 +139,7 @@ async def leech_end_to_end(total, premium, label, expected_limit):
     ZxClient.user = bot if premium else None
     ZxClient.IS_PREMIUM_USER = premium
     ZxConfig.USER_TRANSMISSION = premium
-    ZxConfig.UPLOAD_AS_MEDIA = False
+    ZxConfig.UPLOAD_AS_MEDIA = bool(video)
     ZxConfig.OWNER_ID = 1
     from bot.modules import direct_leech
     direct_leech.load_leech_handlers()
@@ -139,13 +147,27 @@ async def leech_end_to_end(total, premium, label, expected_limit):
     message = Msg("/leech")
     message.reply_to_message = Source()
     await leech(None, message)
-    check(f"{label}: uploaded parts {[format_size(x) for x in uploaded]}",
-          len(uploaded) == 2 and max(uploaded) == expected_limit and sum(uploaded) == total)
+    if video:
+        check(f"{label}: uploaded video parts {[format_size(x) for x in uploaded]}",
+              len(uploaded) >= 2 and uploaded[0] <= expected_limit and uploaded[0] > expected_limit * 0.99)
+    else:
+        check(f"{label}: uploaded parts {[format_size(x) for x in uploaded]}",
+              len(uploaded) == 2 and max(uploaded) == expected_limit and sum(uploaded) == total)
 
 
 if "--big" in sys.argv:
     asyncio.run(leech_end_to_end(2 * GB + 100 * 1024 ** 2, False, "/leech 2.10 GB, bot upload", sl.TG_MAX))
     asyncio.run(leech_end_to_end(4 * GB + 100 * 1024 ** 2, True, "/leech 4.10 GB, Premium session upload", sl.TG_PREMIUM_MAX))
+
+if "--video" in sys.argv:
+    # --video PATH: a real video above 1.95 GB, uploaded as streamable media
+    path = sys.argv[sys.argv.index("--video") + 1]
+    asyncio.run(leech_end_to_end(os.path.getsize(path), False, f"/leech {format_size(os.path.getsize(path))} video as media",
+                                 sl.TG_MAX, video=path))
+    if "--premium-video" in sys.argv:
+        path = sys.argv[sys.argv.index("--premium-video") + 1]
+        asyncio.run(leech_end_to_end(os.path.getsize(path), True, f"/leech {format_size(os.path.getsize(path))} video, Premium",
+                                     sl.TG_PREMIUM_MAX, video=path))
 
 print("ALL PASSED" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)
